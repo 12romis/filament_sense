@@ -435,6 +435,7 @@ void Application::publishBlePrinterStatus() {
   doc["rem"] = tel.mc_remaining;
   doc["ly"]  = tel.layer_num;
   doc["tly"] = tel.total_layers;
+  if (tel.print_error != 0) doc["err"] = tel.print_error;
 
   char buf[256];
   serializeJson(doc, buf, sizeof(buf));

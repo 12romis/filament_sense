@@ -30,6 +30,7 @@ struct BambuTelemetry {
   int   mc_remaining  = 0;
   int   layer_num     = 0;
   int   total_layers  = 0;
+  int   print_error   = 0;
   char  gcode_state[24] = {0};
   char  file_name[96]   = {0};
   bool  valid           = false;

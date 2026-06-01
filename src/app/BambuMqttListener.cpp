@@ -334,6 +334,7 @@ void BambuMqttListener::handleMessage(const char* topic,
 
   if (gcode_state != nullptr && gcode_state[0] != '\0') {
     SafeCopy(telemetry_.gcode_state, sizeof(telemetry_.gcode_state), gcode_state);
+    if (strcmp(gcode_state, "RUNNING") == 0) telemetry_.print_error = 0;
   }
   SafeCopy(telemetry_.file_name, sizeof(telemetry_.file_name), file_name);
   telemetry_.valid = true;
@@ -382,6 +383,7 @@ void BambuMqttListener::handleMessage(const char* topic,
       }
     }
     if (err != 0) {
+      telemetry_.print_error = err;
       if (serial_) {
         serial_->print("[mqtt] print_error=");
         serial_->println(err);
@@ -440,11 +442,6 @@ void BambuMqttListener::ensureConnection(const uint32_t now_ms) {
     consecutive_failures = 0;
     printer_offline = false;
     return;
-  }
-
-  if (serial_) {
-    serial_->print("[mqtt] disconnected, state=");
-    serial_->println(mqtt_client_.state());
   }
 
   const uint32_t reconnect_interval_ms =
