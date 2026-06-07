@@ -24,6 +24,8 @@ class FlashStore {
   bool loadNominalWeight(int& nominalGrams);
   bool saveFilesList(const String& json);
   bool loadFilesList(String& json);
+  bool saveFilesUrls(const String& json);
+  bool loadFilesUrls(String& json);
 
  private:
   static constexpr const char* kNamespace = "filamentsense";
@@ -34,6 +36,7 @@ class FlashStore {
   static constexpr const char* kMqttHostKey = "mqttHost";
   static constexpr const char* kNominalWeightKey = "nominalWeight";
   static constexpr const char* kFilesListKey     = "filesList";
+  static constexpr const char* kFilesUrlsKey    = "filesUrls";
 
   Preferences preferences_;
   bool initialized_ = false;

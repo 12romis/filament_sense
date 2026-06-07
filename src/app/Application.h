@@ -35,8 +35,9 @@ class Application {
   void handleHeatBed(int target, uint32_t nowMs);
   void handleReprint(const char* file_override, uint32_t nowMs);
   void handleListFiles();
-  void addReprintFile(const char* subtask_name, const char* param);
+  void addReprintFile(const char* subtask_name, const char* param, const char* url);
   String buildFilesListJson() const;
+  String buildFilesUrlsJson() const;
   void handleGetPrinterStatus();
   void tickPrinterCmdState(uint32_t nowMs);
   void buildHeatSteps(int target);
@@ -106,6 +107,7 @@ class Application {
 
   static constexpr uint8_t kMaxReprintFiles = 10;
   char reprint_files_[kMaxReprintFiles][100] = {};
+  char reprint_urls_[kMaxReprintFiles][150] = {};
   uint8_t reprint_files_count_ = 0;
 
   struct BleCmd {

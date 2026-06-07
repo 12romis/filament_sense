@@ -142,7 +142,7 @@ void BambuMqttListener::publishPushall() {
       "\"version\":1,\"push_target\":1}}");
 }
 
-void BambuMqttListener::publishReprintFile(const char* gcode_file) {
+void BambuMqttListener::publishReprintFile(const char* gcode_file, const char* url_override) {
   if (!mqtt_client_.connected() || request_topic_[0] == '\0') return;
   if (gcode_file == nullptr || gcode_file[0] == '\0') {
     if (serial_) serial_->println("[mqtt] reprint: no file");
@@ -189,8 +189,14 @@ void BambuMqttListener::publishReprintFile(const char* gcode_file) {
   print["subtask_name"] = url_file;
   print["plate_idx"] = plate_idx;
 
-  String url = "file:///sdcard/cache/";
-  url += url_file;
+  // Prefer the original URL learned from the printer echo (covers OrcaSlicer LAN paths)
+  String url;
+  if (url_override != nullptr && url_override[0] != '\0') {
+    url = url_override;
+  } else {
+    url = "file:///sdcard/cache/";
+    url += url_file;
+  }
   print["url"] = url.c_str();
 
   print["timelapse"] = false;
@@ -259,6 +265,7 @@ void BambuMqttListener::handleMessage(const char* topic,
   print_filter["msg"] = true;
   print_filter["command"] = true;
   print_filter["param"] = true;
+  print_filter["url"] = true;
   print_filter["sequence_id"] = true;
   print_filter["nozzle_temper"] = true;
   print_filter["nozzle_target_temper"] = true;
@@ -345,6 +352,7 @@ void BambuMqttListener::handleMessage(const char* topic,
     const char* msg     = print["msg"].as<const char*>();
     const char* command = print["command"].as<const char*>();
     const char* param   = print["param"].as<const char*>();
+    const char* url     = print["url"].as<const char*>();
     const char* seq_id  = print["sequence_id"].as<const char*>();
     const int   err     = print["print_error"] | 0;
 
@@ -372,13 +380,15 @@ void BambuMqttListener::handleMessage(const char* topic,
         // Notify Application to add file to persistent history
         if (on_new_file_learned_ &&
             subtask_name != nullptr && subtask_name[0] != '\0') {
-          on_new_file_learned_(subtask_name, param);
+          on_new_file_learned_(subtask_name, param, url ? url : "");
         }
         if (serial_) {
           serial_->print("[mqtt] file learned: ");
           serial_->print(subtask_name ? subtask_name : "?");
           serial_->print(" param=");
-          serial_->println(param);
+          serial_->print(param);
+          if (url && url[0]) { serial_->print(" url="); serial_->print(url); }
+          serial_->println();
         }
       }
     }

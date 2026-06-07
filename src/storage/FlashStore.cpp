@@ -153,4 +153,16 @@ bool FlashStore::loadFilesList(String& json) {
   return json.length() > 0;
 }
 
+bool FlashStore::saveFilesUrls(const String& json) {
+  if (!initialized_) return false;
+  return preferences_.putString(kFilesUrlsKey, json) > 0;
+}
+
+bool FlashStore::loadFilesUrls(String& json) {
+  if (!initialized_) return false;
+  if (!preferences_.isKey(kFilesUrlsKey)) return false;
+  json = preferences_.getString(kFilesUrlsKey, "");
+  return json.length() > 0;
+}
+
 }  // namespace storage

@@ -89,8 +89,8 @@ void Application::setup() {
   ble_service_.publishConfig(currentConfigJson().c_str());
 
   bambu_mqtt_listener_.setOnTelemetryUpdate([this] { publishBlePrinterStatus(); });
-  bambu_mqtt_listener_.setOnNewFileLearned([this](const char* subtask, const char* param) {
-    addReprintFile(subtask, param);
+  bambu_mqtt_listener_.setOnNewFileLearned([this](const char* subtask, const char* param, const char* url) {
+    addReprintFile(subtask, param, url);
   });
 
   updateWeightMeasurement(0);
@@ -185,6 +185,24 @@ void Application::loadPersistedState() {
       }
     }
     Serial.printf("[app] loaded %d recent files\n", reprint_files_count_);
+  }
+
+  // Load parallel URL list
+  String urlsJson;
+  if (flash_store_.loadFilesUrls(urlsJson) && urlsJson.length() > 2) {
+    JsonDocument doc;
+    if (!deserializeJson(doc, urlsJson) && doc.is<JsonArray>()) {
+      uint8_t i = 0;
+      for (JsonVariantConst v : doc.as<JsonArrayConst>()) {
+        if (i >= reprint_files_count_) break;
+        const char* s = v.as<const char*>();
+        if (s) {
+          strncpy(reprint_urls_[i], s, sizeof(reprint_urls_[0]) - 1);
+          reprint_urls_[i][sizeof(reprint_urls_[0]) - 1] = '\0';
+        }
+        i++;
+      }
+    }
   }
 }
 
@@ -414,7 +432,18 @@ void Application::sendReprintCommand() {
                                ? reprint_file_override_
                                : bambu_mqtt_listener_.getLastGcodeFile();
   Serial.print("[app] reprint file: "); Serial.println(gcode_file[0] ? gcode_file : "(none)");
-  bambu_mqtt_listener_.publishReprintFile(gcode_file);
+
+  // Look up the original URL stored when the file was learned
+  const char* stored_url = nullptr;
+  for (uint8_t i = 0; i < reprint_files_count_; i++) {
+    if (strcmp(reprint_files_[i], gcode_file) == 0 && reprint_urls_[i][0] != '\0') {
+      stored_url = reprint_urls_[i];
+      Serial.print("[app] reprint url: "); Serial.println(stored_url);
+      break;
+    }
+  }
+
+  bambu_mqtt_listener_.publishReprintFile(gcode_file, stored_url);
   reprint_file_override_[0] = '\0';
 }
 
@@ -621,7 +650,7 @@ void Application::handleListFiles() {
   ble_service_.publishFilesList(buildFilesListJson().c_str());
 }
 
-void Application::addReprintFile(const char* subtask_name, const char* param) {
+void Application::addReprintFile(const char* subtask_name, const char* param, const char* url) {
   if (!subtask_name || subtask_name[0] == '\0') return;
   if (!param || param[0] == '\0') return;
 
@@ -657,18 +686,26 @@ void Application::addReprintFile(const char* subtask_name, const char* param) {
   // Move to front in memory (always — keeps dropdown sorted by recency)
   for (uint8_t i = shift_from; i > 0; i--) {
     strncpy(reprint_files_[i], reprint_files_[i - 1], sizeof(reprint_files_[0]));
+    strncpy(reprint_urls_[i],  reprint_urls_[i - 1],  sizeof(reprint_urls_[0]));
   }
   strncpy(reprint_files_[0], entry, sizeof(reprint_files_[0]) - 1);
   reprint_files_[0][sizeof(reprint_files_[0]) - 1] = '\0';
+  if (url && url[0]) {
+    strncpy(reprint_urls_[0], url, sizeof(reprint_urls_[0]) - 1);
+    reprint_urls_[0][sizeof(reprint_urls_[0]) - 1] = '\0';
+  } else {
+    reprint_urls_[0][0] = '\0';
+  }
   if (is_new && reprint_files_count_ < kMaxReprintFiles) reprint_files_count_++;
 
-  // Write NVS only for genuinely new files — preserves flash write cycles
   if (is_new) {
     Serial.print("[app] file learned (new): "); Serial.println(entry);
     flash_store_.saveFilesList(buildFilesListJson());
   } else {
     Serial.print("[app] file seen again: "); Serial.println(entry);
   }
+  // Always persist URLs (may update even for existing files)
+  flash_store_.saveFilesUrls(buildFilesUrlsJson());
 }
 
 String Application::buildFilesListJson() const {
@@ -677,6 +714,18 @@ String Application::buildFilesListJson() const {
     if (i > 0) json += ",";
     json += "\"";
     json += reprint_files_[i];
+    json += "\"";
+  }
+  json += "]";
+  return json;
+}
+
+String Application::buildFilesUrlsJson() const {
+  String json = "[";
+  for (uint8_t i = 0; i < reprint_files_count_; i++) {
+    if (i > 0) json += ",";
+    json += "\"";
+    json += reprint_urls_[i];
     json += "\"";
   }
   json += "]";

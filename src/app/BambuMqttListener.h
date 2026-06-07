@@ -47,13 +47,13 @@ class BambuMqttListener {
 
   void publishGcodeLine(const char* gcode);
   void publishPushall();
-  void publishReprintFile(const char* gcode_file);
+  void publishReprintFile(const char* gcode_file, const char* url_override = nullptr);
 
   bool getTelemetry(BambuTelemetry& out) const;
   const char* getLastGcodeFile() const { return last_raw_gcode_file_; }
 
   void setOnTelemetryUpdate(std::function<void()> cb) { on_telemetry_update_ = std::move(cb); }
-  void setOnNewFileLearned(std::function<void(const char*, const char*)> cb) { on_new_file_learned_ = std::move(cb); }
+  void setOnNewFileLearned(std::function<void(const char*, const char*, const char*)> cb) { on_new_file_learned_ = std::move(cb); }
 
   void debugTestPayload();
   void debugTestPayloadRunning();
@@ -89,7 +89,7 @@ class BambuMqttListener {
 
   BambuTelemetry telemetry_;
   std::function<void()> on_telemetry_update_;
-  std::function<void(const char*, const char*)> on_new_file_learned_;
+  std::function<void(const char*, const char*, const char*)> on_new_file_learned_;
 
   static BambuMqttListener* instance_;
 };
