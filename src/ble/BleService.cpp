@@ -293,9 +293,9 @@ void BleService::publishPrinterStatus(const char* json) {
 void BleService::publishFilesList(const char* json) {
   if (!json) return;
   Serial.print("[ble] publishFilesList json="); Serial.println(json);
+  // setValue only — no notify; Android reads via Read Long which handles >MTU data
   files_list_char_->setValue(
       reinterpret_cast<const uint8_t*>(json), std::strlen(json));
-  files_list_char_->notify();
 }
 
 }  // namespace ble

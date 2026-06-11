@@ -709,8 +709,14 @@ void Application::addReprintFile(const char* subtask_name, const char* param, co
 }
 
 String Application::buildFilesListJson() const {
+  // BLE attribute max is 512 bytes; leave margin for safe transfer
+  static constexpr size_t kMaxBytes = 490;
   String json = "[";
   for (uint8_t i = 0; i < reprint_files_count_; i++) {
+    size_t entry_len = strlen(reprint_files_[i]);
+    // comma (if not first) + 2 quotes + filename + closing ']'
+    size_t needed = (i > 0 ? 1u : 0u) + 2u + entry_len + 1u;
+    if (json.length() + needed > kMaxBytes) break;
     if (i > 0) json += ",";
     json += "\"";
     json += reprint_files_[i];
