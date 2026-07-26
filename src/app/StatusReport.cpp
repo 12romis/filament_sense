@@ -65,27 +65,21 @@ String BuildStatusMessage(const StatusSnapshot& snapshot) {
     message += "n/a\n";
   }
 
-  message += "\n📦 Початкова вага брутто: ";
+  message += "\n📦 Брутто: ";
   if (snapshot.hasBaselineWeight) {
     message += String(snapshot.baselineWeightGrams, 1);
-    message += " g\n        ";
-  } else {
-    message += "n/a";
-  }
-  message += " (";
-  message += FormatDateTime(snapshot.baselineTimestamp);
-  message += ")";
-
-  message += "\n⌛️ Поточна вага брутто: ";
-  if (snapshot.hasCurrentGrossWeight) {
+    message += "/";
     message += String(snapshot.currentGrossWeightGrams, 1);
-    message += " g";
+    message += " g\n        ";
   } else {
     message += "n/a";
   }
 
   message += "\n\n⏱️ Пройшло: ";
   message += FormatElapsed(snapshot);
+  message += " (від ";
+  message += FormatDateTime(snapshot.baselineTimestamp);
+  message += ")";
 
   return message;
 }

@@ -11,6 +11,7 @@ namespace app {
 
 enum class BambuPrintEventType : uint8_t {
   None = 0,
+  PrintStarted,
   PrintFinished,
   PrintStopped,
 };
@@ -66,8 +67,10 @@ class BambuMqttListener {
   void rememberFileName(const char* file_name, const char* raw_gcode_file = nullptr);
   void rememberState(const char* state);
   bool queueEvent(BambuPrintEventType type, const char* file_name, const char* reason);
+  bool isRunningState(const char* state) const;
   bool isFinishedState(const char* state) const;
   bool isStoppedState(const char* state) const;
+  bool isPausedState(const char* state) const;
   void buildStopReason(char* out_reason, size_t out_size, const char* state, int print_error) const;
   bool isBambuMqttConfigured() const;
   bool publishJson(const char* json);

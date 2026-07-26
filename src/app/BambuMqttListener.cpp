@@ -429,10 +429,15 @@ void BambuMqttListener::handleMessage(const char* topic,
     serial_->println(gcode_state);
   }
 
+  // Resuming from PAUSE is not a new print, so it must not trigger PrintStarted.
+  const bool became_running = isRunningState(gcode_state) && !isRunningState(last_gcode_state_) &&
+                               !isPausedState(last_gcode_state_);
   const bool became_finished = isFinishedState(gcode_state) && !isFinishedState(last_gcode_state_);
   const bool became_stopped = isStoppedState(gcode_state) && !isStoppedState(last_gcode_state_);
 
-  if (became_finished) {
+  if (became_running) {
+    queueEvent(BambuPrintEventType::PrintStarted, file_name, "");
+  } else if (became_finished) {
     queueEvent(BambuPrintEventType::PrintFinished, file_name, "");
   } else if (became_stopped) {
     char reason[sizeof(BambuPrintEvent::reason)] = {0};
@@ -562,6 +567,10 @@ bool BambuMqttListener::queueEvent(const BambuPrintEventType type,
   return true;
 }
 
+bool BambuMqttListener::isRunningState(const char* state) const {
+  return strcmp(state, "RUNNING") == 0;
+}
+
 bool BambuMqttListener::isFinishedState(const char* state) const {
   return strcmp(state, "FINISH") == 0 || strcmp(state, "FINISHED") == 0;
 }
@@ -570,6 +579,10 @@ bool BambuMqttListener::isStoppedState(const char* state) const {
   return strcmp(state, "FAILED") == 0 || strcmp(state, "PAUSE") == 0 ||
          strcmp(state, "PAUSED") == 0 || strcmp(state, "STOPPED") == 0 ||
          strcmp(state, "ERROR") == 0;
+}
+
+bool BambuMqttListener::isPausedState(const char* state) const {
+  return strcmp(state, "PAUSE") == 0 || strcmp(state, "PAUSED") == 0;
 }
 
 void BambuMqttListener::buildStopReason(char* out_reason,

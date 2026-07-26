@@ -475,7 +475,23 @@ String Application::buildPrintEventMessage(const BambuPrintEvent& event) const {
   String message;
   message.reserve(320);
 
-  if (event.type == BambuPrintEventType::PrintFinished) {
+  if (event.type == BambuPrintEventType::PrintStarted) {
+    message += "🖨️ Друк розпочався: ";
+    message += SafeText(event.file_name);
+
+    BambuTelemetry tel;
+    if (bambu_mqtt_listener_.getTelemetry(tel) && tel.mc_remaining > 0) {
+      message += "\n⏱️ Плановий час: ";
+      const int hours = tel.mc_remaining / 60;
+      const int minutes = tel.mc_remaining % 60;
+      if (hours > 0) {
+        message += hours;
+        message += " год ";
+      }
+      message += minutes;
+      message += " хв";
+    }
+  } else if (event.type == BambuPrintEventType::PrintFinished) {
     message += "✅ Друк завершився: ";
     message += SafeText(event.file_name);
   } else if (event.type == BambuPrintEventType::PrintStopped) {
