@@ -57,7 +57,7 @@ String BuildStatusMessage(const StatusSnapshot& snapshot) {
   String message;
   message.reserve(256);
 
-  message += "⚖️ Філаменту залишилось: ";
+  message += "\n⚖️ Філаменту залишилось: ";
   if (snapshot.hasBaselineWeight && snapshot.hasCurrentGrossWeight) {
     message += String(CalculateRemainingFilamentGrams(snapshot), 1);
     message += " g\n";
@@ -65,17 +65,17 @@ String BuildStatusMessage(const StatusSnapshot& snapshot) {
     message += "n/a\n";
   }
 
-  message += "\n📦 Брутто: ";
+  message += "📦 Брутто: ";
   if (snapshot.hasBaselineWeight) {
     message += String(snapshot.baselineWeightGrams, 1);
-    message += "/";
+    message += " / ";
     message += String(snapshot.currentGrossWeightGrams, 1);
-    message += " g\n        ";
+    message += " g\n";
   } else {
-    message += "n/a";
+    message += "n/a\n";
   }
 
-  message += "\n\n⏱️ Пройшло: ";
+  message += "⏱️ Пройшло: ";
   message += FormatElapsed(snapshot);
   message += " (від ";
   message += FormatDateTime(snapshot.baselineTimestamp);
