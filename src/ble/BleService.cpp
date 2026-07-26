@@ -43,6 +43,7 @@ class CmdCallbacks : public NimBLECharacteristicCallbacks {
                         std::function<void()> onManualReport,
                         std::function<void(float, int)> onSetTare,
                         std::function<void(int)> onHeatBed,
+                        std::function<void(int)> onHeatNozzle,
                         std::function<void(const char*)> onReprint,
                         std::function<void()> onGetPrinterStatus,
                         std::function<void()> onListFiles,
@@ -52,6 +53,7 @@ class CmdCallbacks : public NimBLECharacteristicCallbacks {
         on_manual_report_(std::move(onManualReport)),
         on_set_tare_(std::move(onSetTare)),
         on_heat_bed_(std::move(onHeatBed)),
+        on_heat_nozzle_(std::move(onHeatNozzle)),
         on_reprint_(std::move(onReprint)),
         on_get_printer_status_(std::move(onGetPrinterStatus)),
         on_list_files_(std::move(onListFiles)),
@@ -89,6 +91,10 @@ class CmdCallbacks : public NimBLECharacteristicCallbacks {
       const int target = doc["target"] | 61;
       Serial.print("[ble] heat_bed target="); Serial.println(target);
       if (on_heat_bed_) on_heat_bed_(target);
+    } else if (strcmp(cmd, "heat_nozzle") == 0) {
+      const int target = doc["target"] | 220;
+      Serial.print("[ble] heat_nozzle target="); Serial.println(target);
+      if (on_heat_nozzle_) on_heat_nozzle_(target);
     } else if (strcmp(cmd, "reprint") == 0) {
       const char* file = doc["file"] | "";
       Serial.print("[ble] reprint");
@@ -118,6 +124,7 @@ class CmdCallbacks : public NimBLECharacteristicCallbacks {
   std::function<void()> on_manual_report_;
   std::function<void(float, int)> on_set_tare_;
   std::function<void(int)> on_heat_bed_;
+  std::function<void(int)> on_heat_nozzle_;
   std::function<void(const char*)> on_reprint_;
   std::function<void()> on_get_printer_status_;
   std::function<void()> on_list_files_;
@@ -209,6 +216,7 @@ void BleService::initService() {
   auto* on_manual = &on_manual_report_;
   auto* on_tare   = &on_set_tare_;
   auto* on_heat   = &on_heat_bed_;
+  auto* on_heat_nozzle = &on_heat_nozzle_;
   auto* on_rep    = &on_reprint_;
   auto* on_status = &on_get_printer_status_;
   auto* on_list   = &on_list_files_;
@@ -222,6 +230,7 @@ void BleService::initService() {
       [on_manual]()          { if (*on_manual) (*on_manual)(); },
       [on_tare](float v, int n) { if (*on_tare) (*on_tare)(v, n); },
       [on_heat](int t)       { if (*on_heat)   (*on_heat)(t);  },
+      [on_heat_nozzle](int t) { if (*on_heat_nozzle) (*on_heat_nozzle)(t); },
       [on_rep](const char* f){ if (*on_rep)    (*on_rep)(f);   },
       [on_status]()          { if (*on_status) (*on_status)(); },
       [on_list]()            { if (*on_list)   (*on_list)();   },

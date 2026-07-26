@@ -33,6 +33,7 @@ class Application {
   void handleBambuPrintEvent(const BambuPrintEvent& event, uint32_t nowMs);
   void handleConfigUpdate(const char* json);
   void handleHeatBed(int target, uint32_t nowMs);
+  void handleHeatNozzle(int target, uint32_t nowMs);
   void handleReprint(const char* file_override, uint32_t nowMs);
   void handleLoadFilament(int target_temp, uint32_t nowMs);
   void handleUnloadFilament(uint32_t nowMs);
@@ -118,6 +119,7 @@ class Application {
       kSaveBaseline,
       kSetTare,
       kHeatBed,
+      kHeatNozzle,
       kReprint,
       kGetPrinterStatus,
       kListFiles,

@@ -83,12 +83,14 @@ src/
 {"cmd":"set_threshold","warning":500,"critical":100,"empty":10}
 {"cmd":"manual_report"}
 {"cmd":"heat_bed","target":61}
+{"cmd":"heat_nozzle","target":220}
 {"cmd":"reprint"}
 {"cmd":"get_printer_status"}
 {"cmd":"load_filament","target_temp":220}
 {"cmd":"unload_filament"}
 ```
 `load_filament`/`unload_filament` — заряджання/вивантаження філаменту в екструдер (без AMS, зовнішня котушка). Заблоковані, якщо `printer_cmd_state_ != kIdle` або принтер зараз друкує (`gcode_state == "RUNNING"`). `target_temp` опційний (дефолт 220°C).
+`heat_nozzle` — на відміну від `heat_bed` (ступінчастий нагрів через власну state machine, щоб не термошокувати скло столу), шле єдиний прямий gcode `M104 S<target>` через `publishGcodeLine()` — соплу термошок не загрожує. `target` опційний (дефолт 220°C).
 
 ### PRINTER_STATUS — JSON (скорочені ключі для BLE MTU)
 ```json

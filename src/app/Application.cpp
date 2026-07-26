@@ -71,6 +71,10 @@ void Application::setup() {
     const BleCmd cmd{BleCmd::Type::kHeatBed, 0.0f, 0, target};
     xQueueSend(ble_cmd_queue_, &cmd, 0);
   });
+  ble_service_.setOnHeatNozzle([this](int target) {
+    const BleCmd cmd{BleCmd::Type::kHeatNozzle, 0.0f, 0, target};
+    xQueueSend(ble_cmd_queue_, &cmd, 0);
+  });
   ble_service_.setOnReprint([this](const char* file) {
     BleCmd cmd{BleCmd::Type::kReprint};
     if (file && file[0]) {
@@ -142,6 +146,7 @@ void Application::loop() {
       case BleCmd::Type::kManualReport:       handleManualReport(now);                                       break;
       case BleCmd::Type::kSetTare:            handleSetTare(ble_cmd.tare_value, ble_cmd.tare_nominal, now);  break;
       case BleCmd::Type::kHeatBed:            handleHeatBed(ble_cmd.int_param, now);                         break;
+      case BleCmd::Type::kHeatNozzle:         handleHeatNozzle(ble_cmd.int_param, now);                      break;
       case BleCmd::Type::kReprint:            handleReprint(ble_cmd.file_override, now);                     break;
       case BleCmd::Type::kGetPrinterStatus:   handleGetPrinterStatus();                                      break;
       case BleCmd::Type::kListFiles:          handleListFiles();                                             break;
@@ -337,6 +342,20 @@ void Application::handleHeatBed(int target, uint32_t nowMs) {
   last_heat_step_ms_ = nowMs - kHeatStepIntervalMs;  // fire first step immediately
   Serial.print("[app] heat_bed target="); Serial.print(target);
   Serial.print(" steps="); Serial.println(heat_num_steps_);
+}
+
+void Application::handleHeatNozzle(int target, const uint32_t nowMs) {
+  (void)nowMs;
+  if (printer_cmd_state_ != PrinterCmdState::kIdle) {
+    Serial.println("[app] heat_nozzle: busy, ignored");
+    return;
+  }
+  // Single direct M104 (non-waiting set-temp) — unlike the bed, the nozzle has
+  // no thermal-shock/cracking risk, so no stepped ramp is needed.
+  char gcode[32];
+  snprintf(gcode, sizeof(gcode), "M104 S%d\n", target);
+  bambu_mqtt_listener_.publishGcodeLine(gcode);
+  Serial.print("[app] heat_nozzle target="); Serial.println(target);
 }
 
 void Application::handleReprint(const char* file_override, uint32_t nowMs) {
