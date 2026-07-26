@@ -32,6 +32,7 @@ struct BambuTelemetry {
   int   layer_num     = 0;
   int   total_layers  = 0;
   int   print_error   = 0;
+  int   hw_switch_state = -1;  // filament-in-extruder sensor; -1 = unknown, 0 = absent, non-zero = present
   char  gcode_state[24] = {0};
   char  file_name[96]   = {0};
   bool  valid           = false;
@@ -49,6 +50,8 @@ class BambuMqttListener {
   void publishGcodeLine(const char* gcode);
   void publishPushall();
   void publishReprintFile(const char* gcode_file, const char* url_override = nullptr);
+  void publishLoadFilament(int target_temp_celsius);
+  void publishUnloadFilament();
 
   bool getTelemetry(BambuTelemetry& out) const;
   const char* getLastGcodeFile() const { return last_raw_gcode_file_; }

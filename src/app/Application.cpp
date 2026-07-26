@@ -25,6 +25,7 @@ constexpr int kHeatStartTemp = 25;
 constexpr uint32_t kHeatStepIntervalMs = 15000;
 constexpr int kReprintBedTargetCelsius = 55;
 constexpr uint32_t kReprintPostHeatDelayMs = 3000;
+constexpr int kDefaultFilamentLoadTempCelsius = 220;
 
 const char* SafeText(const char* value) {
   return (value != nullptr && value[0] != '\0') ? value : "unknown";
@@ -85,6 +86,14 @@ void Application::setup() {
     const BleCmd cmd{BleCmd::Type::kListFiles};
     xQueueSend(ble_cmd_queue_, &cmd, 0);
   });
+  ble_service_.setOnLoadFilament([this](int target_temp) {
+    const BleCmd cmd{BleCmd::Type::kLoadFilament, 0.0f, 0, target_temp};
+    xQueueSend(ble_cmd_queue_, &cmd, 0);
+  });
+  ble_service_.setOnUnloadFilament([this] {
+    const BleCmd cmd{BleCmd::Type::kUnloadFilament};
+    xQueueSend(ble_cmd_queue_, &cmd, 0);
+  });
   ble_service_.setOnConfigUpdate([this](const char* j) { handleConfigUpdate(j); });
   ble_service_.publishConfig(currentConfigJson().c_str());
 
@@ -136,6 +145,8 @@ void Application::loop() {
       case BleCmd::Type::kReprint:            handleReprint(ble_cmd.file_override, now);                     break;
       case BleCmd::Type::kGetPrinterStatus:   handleGetPrinterStatus();                                      break;
       case BleCmd::Type::kListFiles:          handleListFiles();                                             break;
+      case BleCmd::Type::kLoadFilament:       handleLoadFilament(ble_cmd.int_param, now);                    break;
+      case BleCmd::Type::kUnloadFilament:     handleUnloadFilament(now);                                     break;
     }
   }
 
@@ -351,6 +362,37 @@ void Application::handleReprint(const char* file_override, uint32_t nowMs) {
   handleHeatBed(kReprintBedTargetCelsius, nowMs);
 }
 
+void Application::handleLoadFilament(int target_temp, const uint32_t nowMs) {
+  (void)nowMs;
+  if (printer_cmd_state_ != PrinterCmdState::kIdle) {
+    Serial.println("[app] load_filament: busy, ignored");
+    return;
+  }
+  BambuTelemetry tel;
+  if (bambu_mqtt_listener_.getTelemetry(tel) && strcmp(tel.gcode_state, "RUNNING") == 0) {
+    Serial.println("[app] load_filament: BLOCKED - printer is currently printing");
+    return;
+  }
+  if (target_temp <= 0) target_temp = kDefaultFilamentLoadTempCelsius;
+  Serial.print("[app] load_filament target_temp="); Serial.println(target_temp);
+  bambu_mqtt_listener_.publishLoadFilament(target_temp);
+}
+
+void Application::handleUnloadFilament(const uint32_t nowMs) {
+  (void)nowMs;
+  if (printer_cmd_state_ != PrinterCmdState::kIdle) {
+    Serial.println("[app] unload_filament: busy, ignored");
+    return;
+  }
+  BambuTelemetry tel;
+  if (bambu_mqtt_listener_.getTelemetry(tel) && strcmp(tel.gcode_state, "RUNNING") == 0) {
+    Serial.println("[app] unload_filament: BLOCKED - printer is currently printing");
+    return;
+  }
+  Serial.println("[app] unload_filament");
+  bambu_mqtt_listener_.publishUnloadFilament();
+}
+
 void Application::handleGetPrinterStatus() {
   BambuTelemetry tel;
   if (!bambu_mqtt_listener_.getTelemetry(tel)) {
@@ -465,6 +507,7 @@ void Application::publishBlePrinterStatus() {
   doc["ly"]  = tel.layer_num;
   doc["tly"] = tel.total_layers;
   if (tel.print_error != 0) doc["err"] = tel.print_error;
+  if (tel.hw_switch_state >= 0) doc["fil"] = tel.hw_switch_state != 0;
 
   char buf[256];
   serializeJson(doc, buf, sizeof(buf));

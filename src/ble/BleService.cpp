@@ -45,14 +45,18 @@ class CmdCallbacks : public NimBLECharacteristicCallbacks {
                         std::function<void(int)> onHeatBed,
                         std::function<void(const char*)> onReprint,
                         std::function<void()> onGetPrinterStatus,
-                        std::function<void()> onListFiles)
+                        std::function<void()> onListFiles,
+                        std::function<void(int)> onLoadFilament,
+                        std::function<void()> onUnloadFilament)
       : on_save_baseline_(std::move(onSaveBaseline)),
         on_manual_report_(std::move(onManualReport)),
         on_set_tare_(std::move(onSetTare)),
         on_heat_bed_(std::move(onHeatBed)),
         on_reprint_(std::move(onReprint)),
         on_get_printer_status_(std::move(onGetPrinterStatus)),
-        on_list_files_(std::move(onListFiles)) {}
+        on_list_files_(std::move(onListFiles)),
+        on_load_filament_(std::move(onLoadFilament)),
+        on_unload_filament_(std::move(onUnloadFilament)) {}
 
   void onWrite(NimBLECharacteristic* chr, NimBLEConnInfo& info) override {
     (void)info;
@@ -97,6 +101,13 @@ class CmdCallbacks : public NimBLECharacteristicCallbacks {
     } else if (strcmp(cmd, "list_files") == 0) {
       Serial.println("[ble] list_files");
       if (on_list_files_) on_list_files_();
+    } else if (strcmp(cmd, "load_filament") == 0) {
+      const int target_temp = doc["target_temp"] | 0;
+      Serial.print("[ble] load_filament target_temp="); Serial.println(target_temp);
+      if (on_load_filament_) on_load_filament_(target_temp);
+    } else if (strcmp(cmd, "unload_filament") == 0) {
+      Serial.println("[ble] unload_filament");
+      if (on_unload_filament_) on_unload_filament_();
     } else {
       Serial.print("[ble] unknown cmd: "); Serial.println(cmd);
     }
@@ -110,6 +121,8 @@ class CmdCallbacks : public NimBLECharacteristicCallbacks {
   std::function<void(const char*)> on_reprint_;
   std::function<void()> on_get_printer_status_;
   std::function<void()> on_list_files_;
+  std::function<void(int)> on_load_filament_;
+  std::function<void()> on_unload_filament_;
 };
 
 class ConfigCallbacks : public NimBLECharacteristicCallbacks {
@@ -199,6 +212,8 @@ void BleService::initService() {
   auto* on_rep    = &on_reprint_;
   auto* on_status = &on_get_printer_status_;
   auto* on_list   = &on_list_files_;
+  auto* on_load   = &on_load_filament_;
+  auto* on_unload = &on_unload_filament_;
   cmd_char_ = service_->createCharacteristic(
       config::kCmdUUID,
       NIMBLE_PROPERTY::WRITE | NIMBLE_PROPERTY::WRITE_NR);
@@ -209,7 +224,9 @@ void BleService::initService() {
       [on_heat](int t)       { if (*on_heat)   (*on_heat)(t);  },
       [on_rep](const char* f){ if (*on_rep)    (*on_rep)(f);   },
       [on_status]()          { if (*on_status) (*on_status)(); },
-      [on_list]()            { if (*on_list)   (*on_list)();   }));
+      [on_list]()            { if (*on_list)   (*on_list)();   },
+      [on_load](int t)       { if (*on_load)   (*on_load)(t);  },
+      [on_unload]()          { if (*on_unload) (*on_unload)(); }));
 
   auto* on_config = &on_config_update_;
   config_char_ = service_->createCharacteristic(

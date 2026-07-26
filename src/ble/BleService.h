@@ -50,6 +50,8 @@ class BleService {
   void setOnReprint(std::function<void(const char*)> cb) { on_reprint_ = std::move(cb); }
   void setOnGetPrinterStatus(std::function<void()> cb) { on_get_printer_status_ = std::move(cb); }
   void setOnListFiles(std::function<void()> cb) { on_list_files_ = std::move(cb); }
+  void setOnLoadFilament(std::function<void(int target_temp)> cb) { on_load_filament_ = std::move(cb); }
+  void setOnUnloadFilament(std::function<void()> cb) { on_unload_filament_ = std::move(cb); }
 
  private:
   void initServer();
@@ -76,6 +78,8 @@ class BleService {
   std::function<void(const char*)> on_reprint_;
   std::function<void()> on_get_printer_status_;
   std::function<void()> on_list_files_;
+  std::function<void(int)> on_load_filament_;
+  std::function<void()> on_unload_filament_;
 };
 
 }  // namespace ble

@@ -85,13 +85,16 @@ src/
 {"cmd":"heat_bed","target":61}
 {"cmd":"reprint"}
 {"cmd":"get_printer_status"}
+{"cmd":"load_filament","target_temp":220}
+{"cmd":"unload_filament"}
 ```
+`load_filament`/`unload_filament` — заряджання/вивантаження філаменту в екструдер (без AMS, зовнішня котушка). Заблоковані, якщо `printer_cmd_state_ != kIdle` або принтер зараз друкує (`gcode_state == "RUNNING"`). `target_temp` опційний (дефолт 220°C).
 
 ### PRINTER_STATUS — JSON (скорочені ключі для BLE MTU)
 ```json
-{"gs":"RUNNING","f":"file.3mf","nt":"254.9","ntt":255,"bt":"65.0","btt":65,"pct":67,"rem":22,"ly":95,"tly":166}
+{"gs":"RUNNING","f":"file.3mf","nt":"254.9","ntt":255,"bt":"65.0","btt":65,"pct":67,"rem":22,"ly":95,"tly":166,"fil":true}
 ```
-`gs`=gcodeState · `f`=fileName · `nt`=nozzleTemp · `ntt`=nozzleTarget · `bt`=bedTemp · `btt`=bedTarget · `pct`=progress% · `rem`=remainingMinutes · `ly`=layer · `tly`=totalLayers
+`gs`=gcodeState · `f`=fileName · `nt`=nozzleTemp · `ntt`=nozzleTarget · `bt`=bedTemp · `btt`=bedTarget · `pct`=progress% · `rem`=remainingMinutes · `ly`=layer · `tly`=totalLayers · `fil`=filament завантажений в екструдер (з `hw_switch_state`, присутнє лише якщо принтер вже надіслав це поле)
 
 ---
 
@@ -121,6 +124,28 @@ src/
 
 **Критично**: `ams_mapping` **не може бути** `[]` — принтер мовчки ігнорує команду.
 Без AMS: `"ams_mapping": [-1]`. Реалізація: `BambuMqttListener::publishReprintFile()`.
+
+---
+
+## Bambu MQTT — завантаження/вивантаження філаменту (без AMS)
+
+Реверс-інжинірена спільнотою команда `ams_change_filament` (не задокументована офіційно Bambu Lab; **не перевірена на реальному принтері** — тестувати обережно). Без AMS `ams_id=255`/`slot_id` адресують зовнішню котушку; `target=254` = завантажити із зовнішньої котушки, `target=255` = вивантажити.
+
+**Завантажити** (`BambuMqttListener::publishLoadFilament()`):
+```json
+{"print":{"sequence_id":"0","command":"ams_change_filament","ams_id":255,"slot_id":0,"target":254,"curr_temp":230,"tar_temp":220}}
+```
+
+**Вивантажити** (`BambuMqttListener::publishUnloadFilament()`):
+```json
+{"print":{"sequence_id":"0","command":"ams_change_filament","ams_id":255,"slot_id":255,"target":255,"curr_temp":0,"tar_temp":0}}
+```
+
+`curr_temp` при завантаженні береться з поточної `nozzle_temper` (0, якщо телеметрія ще невідома); `tar_temp` — бажана температура екструзії (з BLE-команди `target_temp`, дефолт 220°C).
+
+### Датчик філаменту в екструдері
+
+Поле `hw_switch_state` у `push_status` (0/1 для P1S без AMS) — апаратний датчик наявності філаменту в екструдері (не в AMS-лотку). Кешується в `BambuTelemetry.hw_switch_state` (`-1` = ще не отримано) і публікується в BLE `PRINTER_STATUS` як `"fil"` (boolean).
 
 ---
 

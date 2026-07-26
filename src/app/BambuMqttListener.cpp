@@ -3,6 +3,8 @@
 #include <ArduinoJson.h>
 #include <WiFi.h>
 
+#include <cmath>
+
 #include "config/WifiConfig.h"
 
 namespace app {
@@ -219,6 +221,39 @@ void BambuMqttListener::publishReprintFile(const char* gcode_file, const char* u
   publishJson(payload);
 }
 
+void BambuMqttListener::publishLoadFilament(const int target_temp_celsius) {
+  if (!mqtt_client_.connected() || request_topic_[0] == '\0') return;
+
+  // Reverse-engineered protocol (no AMS attached): "ams_change_filament" with
+  // ams_id=255/slot_id=0 addresses the external spool holder, target=254 loads it.
+  JsonDocument doc;
+  JsonObject print = doc["print"].to<JsonObject>();
+  print["sequence_id"] = "0";
+  print["command"] = "ams_change_filament";
+  print["ams_id"] = 255;
+  print["slot_id"] = 0;
+  print["target"] = 254;
+  print["curr_temp"] = std::isnan(telemetry_.nozzle_temp) ? 0 : static_cast<int>(telemetry_.nozzle_temp);
+  print["tar_temp"] = target_temp_celsius;
+
+  char payload[256];
+  serializeJson(doc, payload, sizeof(payload));
+  if (serial_) {
+    serial_->print("[mqtt] load_filament payload: ");
+    serial_->println(payload);
+  }
+  publishJson(payload);
+}
+
+void BambuMqttListener::publishUnloadFilament() {
+  if (!mqtt_client_.connected() || request_topic_[0] == '\0') return;
+
+  // target=255 is the documented "unload" sentinel, regardless of AMS presence.
+  publishJson(
+      "{\"print\":{\"sequence_id\":\"0\",\"command\":\"ams_change_filament\","
+      "\"ams_id\":255,\"slot_id\":255,\"target\":255,\"curr_temp\":0,\"tar_temp\":0}}");
+}
+
 bool BambuMqttListener::publishJson(const char* json) {
   if (!mqtt_client_.connected() || request_topic_[0] == '\0') return false;
   const bool ok = mqtt_client_.publish(request_topic_, json);
@@ -275,6 +310,7 @@ void BambuMqttListener::handleMessage(const char* topic,
   print_filter["mc_remaining_time"] = true;
   print_filter["layer_num"] = true;
   print_filter["total_layer_num"] = true;
+  print_filter["hw_switch_state"] = true;
 
   JsonDocument doc;
   DeserializationError error = deserializeJson(
@@ -338,6 +374,7 @@ void BambuMqttListener::handleMessage(const char* topic,
   tryInt(telemetry_.mc_remaining, "mc_remaining_time");
   tryInt(telemetry_.layer_num,    "layer_num");
   tryInt(telemetry_.total_layers, "total_layer_num");
+  tryInt(telemetry_.hw_switch_state, "hw_switch_state");
 
   if (gcode_state != nullptr && gcode_state[0] != '\0') {
     SafeCopy(telemetry_.gcode_state, sizeof(telemetry_.gcode_state), gcode_state);

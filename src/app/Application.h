@@ -34,6 +34,8 @@ class Application {
   void handleConfigUpdate(const char* json);
   void handleHeatBed(int target, uint32_t nowMs);
   void handleReprint(const char* file_override, uint32_t nowMs);
+  void handleLoadFilament(int target_temp, uint32_t nowMs);
+  void handleUnloadFilament(uint32_t nowMs);
   void handleListFiles();
   void addReprintFile(const char* subtask_name, const char* param, const char* url);
   String buildFilesListJson() const;
@@ -119,6 +121,8 @@ class Application {
       kReprint,
       kGetPrinterStatus,
       kListFiles,
+      kLoadFilament,
+      kUnloadFilament,
     } type;
     float tare_value{0.0f};
     int tare_nominal{0};
