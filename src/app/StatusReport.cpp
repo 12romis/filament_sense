@@ -67,9 +67,9 @@ String BuildStatusMessage(const StatusSnapshot& snapshot) {
 
   message += "📦 Брутто: ";
   if (snapshot.hasBaselineWeight) {
-    message += String(snapshot.baselineWeightGrams, 1);
-    message += " / ";
     message += String(snapshot.currentGrossWeightGrams, 1);
+    message += " / ";
+    message += String(snapshot.baselineWeightGrams, 1);
     message += " g\n";
   } else {
     message += "n/a\n";
