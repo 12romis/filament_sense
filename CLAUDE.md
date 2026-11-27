@@ -1,5 +1,7 @@
 # FilamentSense — ESP32 Firmware
 
+> **Гілка `v2-idf`:** іде переписування на ESP-IDF v6.1 без Arduino. Нижче описано Arduino-версію (код у `src/`, `include/`, `platformio.ini`), яка лишається референсом до фази F6. Нова архітектура — `docs/refactor-plan.md`, рішення — `docs/adr/`, BLE v2 — `docs/shared/02_ble_contract_v2.md`. Збірка v2: розширення ESP-IDF у VS Code або `idf.py build`; host-тести — `test/host`.
+
 ## Що це
 ESP32-C6 пристрій (PlatformIO + Arduino framework). Зважує котушки з філаментом (HX711), вимірює температуру/вологість/тиск всередині боксу (BME280), підключається до принтера Bambu P1S через MQTT по Wi-Fi, надає всі дані і команди Android-додатку через BLE.
 

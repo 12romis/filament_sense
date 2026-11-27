@@ -3,3 +3,10 @@
 include/config/WifiConfig.h
 .venv/
 tmp.txt
+
+# ESP-IDF (v2)
+build/
+build-host/
+sdkconfig
+sdkconfig.old
+managed_components/

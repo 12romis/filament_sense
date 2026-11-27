@@ -1,5 +1,21 @@
 # FilamentSense
 
+> ## v2 (гілка `v2-idf`) — ESP-IDF v6.1, без Arduino
+> План: [`docs/refactor-plan.md`](docs/refactor-plan.md) · рішення: [`docs/adr/`](docs/adr/README.md) · BLE: [`docs/shared/02_ble_contract_v2.md`](docs/shared/02_ble_contract_v2.md)
+>
+> **Збірка й прошивка (VS Code):** розширення «ESP-IDF» → обрати встановлену v6.1 → `ESP-IDF: Set Espressif Device Target` = `esp32c6` → Build → Flash (порт нативного USB плати) → Monitor. Консоль — USB Serial/JTAG.
+>
+> **CLI:** `source ~/.espressif/tools/activate_idf_v6.1.sh && idf.py build flash monitor`
+>
+> **Host-тести** (domain, protocol): `cmake -S test/host -B build-host && cmake --build build-host && ctest --test-dir build-host`
+>
+> **Перше налаштування з консолі** (до появи BLE у F4; секрети не логуються):
+> `cfg set wifi.ssid <мережа>` · `cfg set wifi.pass <пароль>` · `cfg set telegram.token <токен>` · `cfg set telegram.chat <id>` · `cfg set telegram.enabled true` · `cfg set bambu.host <ip>` · `cfg set bambu.serial <серійний>` · `cfg set bambu.code <access code>` · `cfg set bambu.enabled true`. Перелік ключів — `cfg keys`; стан — `status`; нова котушка — `spool new 1000 eSun PLA+`.
+>
+> **BLE без телефону:** `pip install -r tools/requirements.txt`, утримуй кнопку 1 (GPIO18) 3 с — відкриється вікно сполучення на 2 хв, далі `python tools/ble_cli.py get_info` / `monitor` / `new_spool '{"spool_id":5,"nominal":1000,"name":"PLA"}'`.
+>
+> Опис нижче стосується Arduino-версії (`src/`, `platformio.ini`), яка лишається референсом до фази F6.
+
 FilamentSense — проєкт для ESP32-C6 (Arduino + PlatformIO), який контролює вагу філаменту на 3D-принтері, надсилає події в Telegram і публікує стан через BLE для Android-застосунку.
 
 Схема:
