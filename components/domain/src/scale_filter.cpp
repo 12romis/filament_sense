@@ -89,6 +89,7 @@ void ScaleFilter::evaluateWindow(uint32_t now_ms) {
     --window_count_;
   }
 
+  const bool was_stable = stable_;
   stable_ = false;
   if (window_count_ < kMinStableSamples) {
     return;
@@ -98,18 +99,30 @@ void ScaleFilter::evaluateWindow(uint32_t now_ms) {
     return;
   }
 
-  float lo = window_[window_head_].value;
-  float hi = lo;
-  double sum = 0.0;
+  // Range (max - min) is too strict for a 3 kg load: HX711 noise alone gives sigma ~0.9 g
+  // and 2-3 g peak-to-peak in 3 s. Instead require that the mean does not drift between the
+  // older and newer half of the window and that the scatter stays small.
+  const std::size_t half = window_count_ / 2;
+  double sum_old = 0.0;
+  double sum_new = 0.0;
   for (std::size_t i = 0; i < window_count_; ++i) {
-    const float v = window_[(window_head_ + i) % kWindowCapacity].value;
-    lo = std::min(lo, v);
-    hi = std::max(hi, v);
-    sum += v;
+    const double v = window_[(window_head_ + i) % kWindowCapacity].value;
+    (i < half ? sum_old : sum_new) += v;
   }
-  if ((hi - lo) <= config_.stable_range_g) {
+  const double mean = (sum_old + sum_new) / static_cast<double>(window_count_);
+  const double drift = std::fabs(sum_new / static_cast<double>(window_count_ - half) -
+                                 sum_old / static_cast<double>(half));
+  double sq = 0.0;
+  for (std::size_t i = 0; i < window_count_; ++i) {
+    const double d = window_[(window_head_ + i) % kWindowCapacity].value - mean;
+    sq += d * d;
+  }
+  const double sigma = std::sqrt(sq / static_cast<double>(window_count_));
+  // Hysteresis: once stable, noise right at the threshold must not make it flicker.
+  const double limit = config_.stable_range_g * (was_stable ? 1.5 : 1.0);
+  if (drift <= limit && sigma <= limit) {
     stable_ = true;
-    stable_value_ = static_cast<float>(sum / static_cast<double>(window_count_));
+    stable_value_ = static_cast<float>(mean);
   }
 }
 

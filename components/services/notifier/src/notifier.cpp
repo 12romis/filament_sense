@@ -1,5 +1,6 @@
 #include "notifier/notifier.hpp"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <memory>
@@ -19,6 +20,24 @@ constexpr int kMaxAttempts = 4;
 constexpr uint32_t kRetryDelayMs[kMaxAttempts] = {0, 2000, 10000, 30000};
 constexpr uint32_t kNetworkWaitMaxMs = 30 * 60 * 1000;  // drop messages older than this without network
 constexpr uint32_t kMinIntervalMs = 1100;               // Telegram: ~1 message/s per chat
+
+// Telegram explains rejections in the body ("Forbidden: bot can't send messages to bots").
+struct ErrorBody {
+  char text[160];
+  std::size_t len;
+};
+
+esp_err_t onHttpEvent(esp_http_client_event_t* evt) {
+  auto* body = static_cast<ErrorBody*>(evt->user_data);
+  if (evt->event_id == HTTP_EVENT_ON_DATA && body != nullptr && evt->data_len > 0) {
+    const std::size_t room = sizeof(body->text) - 1 - body->len;
+    const std::size_t n = std::min(room, static_cast<std::size_t>(evt->data_len));
+    std::memcpy(body->text + body->len, evt->data, n);
+    body->len += n;
+    body->text[body->len] = '\0';
+  }
+  return ESP_OK;
+}
 
 }  // namespace
 
@@ -103,8 +122,11 @@ bool Notifier::deliver(const char* text) {
   cJSON_Delete(body);
   if (payload == nullptr) return false;
 
+  ErrorBody body_buf{};
   esp_http_client_config_t http{};
   http.url = url;
+  http.event_handler = onHttpEvent;
+  http.user_data = &body_buf;
   http.method = HTTP_METHOD_POST;
   http.timeout_ms = kHttpTimeoutMs;
   http.crt_bundle_attach = esp_crt_bundle_attach;
@@ -117,7 +139,10 @@ bool Notifier::deliver(const char* text) {
     const int status = esp_http_client_get_status_code(client);
     ok = err == ESP_OK && status >= 200 && status < 300;
     // Never log the URL: it contains the bot token.
-    if (!ok) ESP_LOGW(kTag, "send failed: %s, http %d", esp_err_to_name(err), status);
+    if (!ok) {
+      // The body never contains the token, unlike the URL.
+      ESP_LOGW(kTag, "send failed: %s, http %d %s", esp_err_to_name(err), status, body_buf.text);
+    }
     esp_http_client_cleanup(client);
   }
   cJSON_free(payload);

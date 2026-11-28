@@ -23,6 +23,8 @@
 #include "sensor_service/sensor_service.hpp"
 #include "wifi_manager/wifi_manager.hpp"
 
+union ble_store_value;
+
 namespace fsense::services {
 
 class BleGateway {
@@ -96,6 +98,8 @@ class BleGateway {
 
   static void onFastAdvTimeout(void* arg);
   static void onPairingTimeout(void* arg);
+  static int storeWrite(int obj_type, const union ble_store_value* val);
+  void onBondStored();
   static void onCalibTick(void* arg);
 
   Deps d_{};

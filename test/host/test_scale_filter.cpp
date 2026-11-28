@@ -44,6 +44,39 @@ TEST(ScaleFilter, NoiseAboveRangeIsNotStable) {
   EXPECT_FALSE(f.stable());
 }
 
+// Measured on the board under a 3 kg spool: sigma ~0.9 g, 2-3 g peak-to-peak in 3 s.
+TEST(ScaleFilter, RealisticHx711NoiseIsStable) {
+  ScaleFilter f;
+  uint32_t t = 0;
+  uint32_t lcg = 12345;
+  auto uniform = [&lcg]() {
+    lcg = lcg * 1664525U + 1013904223U;
+    return static_cast<float>(lcg >> 8) / static_cast<float>(1U << 24) - 0.5F;
+  };
+  int stable_samples = 0;
+  for (int i = 0; i < 200; ++i) {
+    // Sum of 4 uniforms ~ normal; scaled to sigma ~1.2 g on raw samples.
+    const float noise = (uniform() + uniform() + uniform() + uniform()) * 2.1F;
+    f.push(3092.0F + noise, t);
+    t += 100;
+    if (i >= 40 && f.stable()) ++stable_samples;
+  }
+  EXPECT_GE(stable_samples, 155);  // >= ~97 % of the time after warm-up
+  EXPECT_NEAR(f.stableValue(), 3092.0F, 0.5F);
+}
+
+TEST(ScaleFilter, SlowRampIsNotStable) {
+  ScaleFilter f;
+  uint32_t t = 0;
+  int stable_samples = 0;
+  for (int i = 0; i < 100; ++i) {
+    f.push(1000.0F + 0.2F * static_cast<float>(i), t);  // 2 g/s, below the outlier gate
+    t += 100;
+    if (i >= 40 && f.stable()) ++stable_samples;
+  }
+  EXPECT_EQ(stable_samples, 0);
+}
+
 TEST(ScaleFilter, SingleSpikeIsRejected) {
   ScaleFilter f;
   uint32_t t = 0;

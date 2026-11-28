@@ -1,7 +1,7 @@
 #pragma once
 
 // Weight pipeline (refactor plan §2.2): outlier rejection -> median of 5 ->
-// sliding window -> stability detector -> "publish" decision.
+// sliding window -> stability detector (mean drift + sigma) -> "publish" decision.
 
 #include <array>
 #include <cstddef>
@@ -13,7 +13,7 @@ struct ScaleFilterConfig {
   float outlier_g = 50.0F;           // reject samples this far from the running median
   uint8_t outlier_accept_count = 10; // ...unless that many arrive in a row (real level change)
   uint32_t stable_window_ms = 3000;
-  float stable_range_g = 2.0F;       // max-min inside the window to call it stable
+  float stable_range_g = 2.0F;       // max mean drift between window halves and max sigma, g
   float emit_delta_g = 0.5F;
   uint32_t emit_interval_ms = 60000;
 };

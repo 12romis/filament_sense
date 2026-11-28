@@ -1,6 +1,7 @@
 #include "ble_gateway/ble_gateway.hpp"
 
 #include <algorithm>
+#include <atomic>
 #include <cinttypes>
 #include <cmath>
 #include <cstdio>
@@ -25,6 +26,7 @@
 #include "services/gatt/ble_svc_gatt.h"
 
 extern "C" void ble_store_config_init(void);
+extern "C" int ble_store_config_write(int obj_type, const union ble_store_value* val);
 
 namespace fsense::services {
 namespace {
@@ -43,6 +45,11 @@ constexpr uint32_t kLongTimeoutMs = 20000;  // new_spool, calibration: wait for 
 constexpr UBaseType_t kWorkerPriority = 4;
 
 BleGateway* g_self = nullptr;
+
+// Set when the stack tried to persist keys of a NEW pairing outside the pairing window.
+// NimBLE persists keys and then reports ENC_CHANGE for the same connection in one call
+// chain (ble_sm_process_result), so the flag is consumed by that very ENC_CHANGE.
+std::atomic<bool> g_rejected_new_keys{false};
 
 // 6ab7xxxx-cf0c-4a31-bff2-b42590dc21b7, stored little-endian as NimBLE expects.
 ble_uuid128_t makeUuid(uint16_t x) {
@@ -192,6 +199,11 @@ esp_err_t BleGateway::start(const Deps& deps, const char* device_name) {
 }
 
 void BleGateway::handleSync() {
+  // A new pairing is the only thing that writes peer/our security keys; re-encrypting with a
+  // stored bond does not. Judge pairings here rather than on PAIRING_COMPLETE, which NimBLE
+  // also raises when a bonded phone merely restores encryption. Installed on sync, not in
+  // start(): host startup (ble_hs_pvcy) calls ble_store_config_init() again and resets the hook.
+  ble_hs_cfg.store_write_cb = &BleGateway::storeWrite;
   ble_hs_util_ensure_addr(0);
   ble_hs_id_infer_auto(0, &own_addr_type_);
   uint8_t addr[6] = {};
@@ -239,6 +251,28 @@ void BleGateway::startAdvertising(bool fast) {
 void BleGateway::onFastAdvTimeout(void* arg) {
   auto* self = static_cast<BleGateway*>(arg);
   if (ble_gap_adv_active()) self->startAdvertising(false);
+}
+
+// ---------------------------------------------------------------------------- bond store
+
+int BleGateway::storeWrite(int obj_type, const union ble_store_value* val) {
+  const bool keys = obj_type == BLE_STORE_OBJ_TYPE_PEER_SEC || obj_type == BLE_STORE_OBJ_TYPE_OUR_SEC;
+  if (keys && g_self != nullptr) {
+    if (!g_self->pairing_window_.load()) {
+      g_rejected_new_keys = true;
+      return BLE_HS_EREJECT;  // keys are not stored; ENC_CHANGE then drops the link
+    }
+    if (obj_type == BLE_STORE_OBJ_TYPE_PEER_SEC) g_self->onBondStored();
+  }
+  return ble_store_config_write(obj_type, val);
+}
+
+void BleGateway::onBondStored() {
+  // One phone per button press: close the window so the LED shows "connected" right away.
+  esp_timer_stop(timer(pairing_timer_));
+  pairing_window_ = false;
+  ESP_LOGI(kTag, "new bond stored, pairing window closed");
+  updateLed();
 }
 
 // ---------------------------------------------------------------------------- pairing window
@@ -347,25 +381,29 @@ int BleGateway::handleGap(void* raw) {
         send_printer = ok && c->sub_printer;
       }
       xSemaphoreGive(conn_mutex_);
-      ESP_LOGI(kTag, "encryption %s, handle=%u", ok ? "on" : "failed", h);
+      if (ok && g_rejected_new_keys.exchange(false)) {
+        ESP_LOGW(kTag, "new pairing outside the pairing window rejected, handle=%u", h);
+        xSemaphoreTake(conn_mutex_, portMAX_DELAY);
+        if (Conn* c = findConn(h)) c->encrypted = false;
+        xSemaphoreGive(conn_mutex_);
+        ble_gap_terminate(h, BLE_ERR_AUTH_FAIL);
+        return 0;
+      }
+      if (ok) {
+        ESP_LOGI(kTag, "encryption on, handle=%u", h);
+      } else {
+        // 0x206 / BLE_HS_ERR_HCI_BASE+0x06 = key missing: the phone has a bond we do not know.
+        ESP_LOGW(kTag, "encryption failed, handle=%u status=0x%x", h, event->enc_change.status);
+      }
       if (send_state) sendStateTo(h, false);
       if (send_printer) sendPrinterTo(h, false);
       updateLed();
       return 0;
     }
-    case BLE_GAP_EVENT_PARING_COMPLETE: {
-      // Fires only for a new pairing, not when a bonded phone re-encrypts.
-      const uint16_t h = event->pairing_complete.conn_handle;
-      if (event->pairing_complete.status == 0 && !pairing_window_.load()) {
-        ble_gap_conn_desc desc{};
-        if (ble_gap_conn_find(h, &desc) == 0) ble_store_util_delete_peer(&desc.peer_id_addr);
-        ESP_LOGW(kTag, "pairing outside the window rejected, handle=%u", h);
-        ble_gap_terminate(h, BLE_ERR_AUTH_FAIL);
-      } else {
-        ESP_LOGI(kTag, "pairing complete, status=%d", event->pairing_complete.status);
-      }
+    case BLE_GAP_EVENT_PARING_COMPLETE:
+      // Also raised when a bonded phone just restores encryption: not a pairing decision point.
+      ESP_LOGD(kTag, "security procedure done, status=%d", event->pairing_complete.status);
       return 0;
-    }
     case BLE_GAP_EVENT_REPEAT_PAIRING: {
       if (!pairing_window_.load()) return BLE_GAP_REPEAT_PAIRING_IGNORE;
       ble_gap_conn_desc desc{};

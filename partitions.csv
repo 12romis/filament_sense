@@ -1,11 +1,12 @@
-# FilamentSense v2 partition table — 8 MB flash (ESP32-C6-DevKitC-1 N8).
+# FilamentSense v2 partition table — 4 MB flash (ESP32-C6FH4, embedded flash).
 # nvs keeps the exact offset/size of the Arduino build (huge_app.csv) so the old
 # calibration and spool survive the update and are migrated (ADR 0008).
+# Two OTA slots of 1.75 MB: the image is ~1.6 MB, which rules out anything larger.
 # Name,    Type, SubType,  Offset,   Size
 nvs,       data, nvs,      0x9000,   0x5000
 otadata,   data, ota,      0xe000,   0x2000
 phy_init,  data, phy,      0x10000,  0x1000
-ota_0,     app,  ota_0,    0x20000,  0x300000
-ota_1,     app,  ota_1,    0x320000, 0x300000
-history,   data, 0x40,     0x620000, 0x80000
-coredump,  data, coredump, 0x6A0000, 0x10000
+ota_0,     app,  ota_0,    0x20000,  0x1C0000
+ota_1,     app,  ota_1,    0x1E0000, 0x1C0000
+history,   data, 0x40,     0x3A0000, 0x50000
+coredump,  data, coredump, 0x3F0000, 0x10000
