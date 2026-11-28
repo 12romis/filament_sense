@@ -1,5 +1,5 @@
 // Composition root (ADR 0004): creates services and starts tasks.
-// F4: NVS + migration, sensors, app_core, Wi-Fi, SNTP, Telegram, Bambu MQTT, BLE v2, console.
+// F5: NVS + migration, history journal, sensors, app_core, Wi-Fi, SNTP, Telegram, Bambu MQTT, BLE v2, console.
 
 #include <cinttypes>
 
@@ -18,6 +18,7 @@
 #include "dev_console/dev_console.hpp"
 #include "domain/config_model.hpp"
 #include "hardware_config.hpp"
+#include "history_log/history_log.hpp"
 #include "protocol/state_codec.hpp"
 #include "notifier/notifier.hpp"
 #include "sensor_service/sensor_service.hpp"
@@ -38,6 +39,7 @@ fsense::services::BambuClient g_bambu;
 fsense::platform::WifiManager g_wifi;
 fsense::platform::TimeService g_time;
 fsense::services::BleGateway g_ble;
+fsense::platform::HistoryLog g_history;
 
 // Button 1 long press opens the BLE pairing window; everything else belongs to app_core.
 void onButton(std::size_t index, fsense::drivers::ButtonEvent event, void* ctx) {
@@ -98,6 +100,7 @@ extern "C" void app_main(void) {
   logBanner();
 
   ESP_ERROR_CHECK(g_store.init());
+  if (g_history.init() != ESP_OK) ESP_LOGE(kTag, "history journal unavailable, continuing without it");
   g_store.loadConfig(g_config);
 
   fsense::domain::Calibration calibration;
@@ -131,6 +134,7 @@ extern "C" void app_main(void) {
   deps.bambu = &g_bambu;
   deps.wifi = &g_wifi;
   deps.time = &g_time;
+  deps.history = &g_history;
   fsense::services::AppCore::Sinks sinks;
   sinks.on_state = &fsense::services::BleGateway::onState;
   sinks.on_printer = &fsense::services::BleGateway::onPrinter;
@@ -145,6 +149,7 @@ extern "C" void app_main(void) {
   ble_deps.app = &g_app;
   ble_deps.sensors = &g_sensors;
   ble_deps.wifi = &g_wifi;
+  ble_deps.history = &g_history;
   ESP_ERROR_CHECK(g_ble.start(ble_deps, g_config.ble.name.data()));
 
   if (!fsense::domain::isComplete(g_config)) {

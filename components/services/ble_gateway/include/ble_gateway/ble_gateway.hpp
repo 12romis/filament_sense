@@ -18,6 +18,7 @@
 #include "freertos/queue.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
+#include "history_log/history_log.hpp"
 #include "protocol/state_codec.hpp"
 #include "sensor_service/sensor_service.hpp"
 #include "wifi_manager/wifi_manager.hpp"
@@ -30,6 +31,7 @@ class BleGateway {
     AppCore* app = nullptr;
     SensorService* sensors = nullptr;
     platform::WifiManager* wifi = nullptr;
+    platform::HistoryLog* history = nullptr;
   };
 
   esp_err_t start(const Deps& deps, const char* device_name);
@@ -74,6 +76,8 @@ class BleGateway {
   static void workerEntry(void* arg);
   void workerRun();
   void handleCommand(uint16_t conn_handle, const char* json, std::size_t len);
+  void streamHistory(uint16_t conn_handle, uint32_t seq, uint32_t since);
+  uint16_t mtuOf(uint16_t conn_handle);
   void respondOk(uint16_t conn_handle, uint32_t seq, const char* res_json);
   void respondErr(uint16_t conn_handle, uint32_t seq, const char* code, const char* msg);
 
@@ -113,6 +117,7 @@ class BleGateway {
   std::atomic<bool> pairing_window_{false};
   std::atomic<bool> fast_adv_{true};
   std::atomic<bool> calib_stream_{false};
+  std::atomic<bool> history_cancel_{false};
   uint32_t calib_stream_until_ms_ = 0;
 
   void* fast_adv_timer_ = nullptr;

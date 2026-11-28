@@ -118,9 +118,9 @@
 
 | `cmd` | Аргументи | `res` |
 |---|---|---|
-| `history_info` | — | `{"count":8640,"oldest":1792400000,"newest":1795000000,"period":300}` |
+| `history_info` | — | `{"count":8640,"oldest":1792400000,"newest":1795000000,"period":300,"capacity":21760}` |
 | `history_sync` | `since` (Unix с, 0 — усе) | `{"count":288}`; далі потік `HISTORY`, завершується end-кадром |
-| `history_cancel` | — | `{}` |
+| `history_cancel` | — | `{}`; зупиняє `history_sync`, що виконується (кінцевий кадр усе одно надходить) |
 
 ### 4.5 Принтер (поведінка як у v1)
 

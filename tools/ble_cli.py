@@ -8,6 +8,7 @@ Examples:
   python tools/ble_cli.py set_config '{"patch":{"alerts":{"warn":250}}}'
   python tools/ble_cli.py new_spool '{"spool_id":5,"nominal":1000,"name":"eSun PLA+"}'
   python tools/ble_cli.py reprint '{"bed":60}'
+  python tools/ble_cli.py history_sync '{"since":0}' --verbose
 
 The first encrypted access triggers pairing: hold button 1 on the device for 3 s first
 (pairing window), otherwise the device rejects the bond.
@@ -56,6 +57,24 @@ def decode_state(data: bytes) -> dict:
     }
 
 
+def decode_history_frame(frame: bytes):
+    """Contract v2 §7: [type][count][chunk_seq u16] + count × 24-byte records."""
+    if len(frame) < 4:
+        return None, []
+    ftype, count, chunk = frame[0], frame[1], struct.unpack_from("<H", frame, 2)[0]
+    records = []
+    for i in range(count):
+        off = 4 + i * 24
+        ts, spool, gross, rem, temp, hum, pres, flags = struct.unpack_from("<IIfhhHHB", frame, off)
+        records.append({
+            "ts": ts, "spool_id": spool, "gross_g": None if math.isnan(gross) else round(gross, 1),
+            "remaining_g": None if rem == -32768 else rem,
+            "temp_c": None if temp == -32768 else temp / 100, "humidity": hum / 100, "pressure_hpa": pres / 10,
+            "flags": flags,
+        })
+    return (ftype, chunk), records
+
+
 class EvtReassembler:
     def __init__(self):
         self.msg_id = None
@@ -96,6 +115,22 @@ async def run(args):
     def on_state(_, data: bytearray):
         print("STATE", json.dumps(decode_state(bytes(data)), ensure_ascii=False))
 
+    history = {"records": 0, "done": asyncio.Event()}
+
+    def on_history(_, data: bytearray):
+        header, records = decode_history_frame(bytes(data))
+        if header is None:
+            return
+        ftype, chunk = header
+        if ftype == 2:
+            print(f"HISTORY end: {chunk} frames, {history['records']} records")
+            history["done"].set()
+            return
+        history["records"] += len(records)
+        if args.verbose:
+            for r in records:
+                print("HISTORY", json.dumps(r))
+
     def on_printer(_, data: bytearray):
         print("PRINTER", data.decode("utf-8", "replace"))
 
@@ -119,6 +154,7 @@ async def run(args):
         await client.start_notify(EVT, on_evt)
         await client.start_notify(STATE, on_state)
         await client.start_notify(PRINTER, on_printer)
+        await client.start_notify(HISTORY, on_history)
 
         if args.command == "monitor":
             await asyncio.sleep(args.seconds)
@@ -131,6 +167,8 @@ async def run(args):
         try:
             reply = await asyncio.wait_for(responses.get(), timeout=args.timeout)
             print(json.dumps(reply, ensure_ascii=False, indent=2))
+            if args.command == "history_sync" and reply.get("ok"):
+                await asyncio.wait_for(history["done"].wait(), timeout=300)
         except asyncio.TimeoutError:
             print("no response", file=sys.stderr)
         await asyncio.sleep(args.linger)
@@ -145,6 +183,7 @@ def main():
     p.add_argument("--timeout", type=float, default=25.0, help="seconds to wait for the response")
     p.add_argument("--seconds", type=float, default=30.0, help="monitor duration")
     p.add_argument("--linger", type=float, default=1.0, help="keep listening after the response")
+    p.add_argument("--verbose", action="store_true", help="print every history record")
     asyncio.run(run(p.parse_args()))
 
 

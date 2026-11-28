@@ -36,8 +36,9 @@ components/
   bambu_codec/                Bambu MQTT JSON ↔ domain (cJSON), без IDF
   config_json/                get_config / set_config (cJSON), без IDF
   drivers/                    hx711, bme280, buttons, status_led (логіка кнопок/LED/компенсації — чиста)
+  history_ring/               кільцевий журнал історії на flash (через інтерфейс FlashIO), без IDF
   platform/                   config_store (NVS + міграція з Arduino), wifi_manager, time_service,
-                              history_log (F5)
+                              history_log (адаптер розділу history)
   services/                   sensor_service, app_core, notifier, bambu_client, ble_gateway, dev_console
 test/host/                    GoogleTest для чистих компонентів
 tools/ble_cli.py              тестер BLE-протоколу (bleak)
@@ -77,6 +78,9 @@ tools/ble_cli.py              тестер BLE-протоколу (bleak)
 Механічний перемикач на вході в екструдер (0/1). Спрацьовує, навіть якщо пруток лише піднесений до датчика, тож **load/unload не звіряються з ним**, і UI не повинен ховати дії за його станом. Перехід 1→0 під час друку = котушка закінчилась (`spool_finished`). У BLE — прапорці `filament_known` / `filament_present` у `STATE` і `fil` у `PRINTER`.
 
 ---
+
+## Історія (F5, ADR 0007)
+Розділ `history` (512 КБ): сектори 4 КБ, 170 записів по 24 Б, CRC-16 у кожному записі, найстаріший сектор стирається при переповненні. `app_core` пише запис кожні `scale.history_period_s` лише з синхронізованим часом; `ble_gateway` віддає його командою `history_sync{since}` кадрами `HISTORY`.
 
 ## Конфігурація
 Увесь змінний конфіг — у NVS (`domain::DeviceConfig`), секрети тільки на запис. Ключі — `cfg keys` у консолі або контракт v2 §8. Через BLE — `get_config` / `set_config{patch}`, з консолі — `cfg set <ключ> <значення>`. Перезапускаються лише змінені підсистеми.

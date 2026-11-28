@@ -1,5 +1,6 @@
 #include "ble_gateway/ble_gateway.hpp"
 
+#include <algorithm>
 #include <cinttypes>
 #include <cmath>
 #include <cstdio>
@@ -18,6 +19,7 @@
 #include "nimble/nimble_port.h"
 #include "nimble/nimble_port_freertos.h"
 #include "protocol/evt_frame.hpp"
+#include "protocol/history_record.hpp"
 #include "services/dis/ble_svc_dis.h"
 #include "services/gap/ble_svc_gap.h"
 #include "services/gatt/ble_svc_gatt.h"
@@ -434,6 +436,8 @@ int BleGateway::handleAccess(uint16_t conn_handle, uint16_t attr_handle, void* r
     if (ble_hs_mbuf_to_flat(ctxt->om, in->data, kMaxCmd, &copied) != 0) return BLE_ATT_ERR_UNLIKELY;
     in->data[copied] = '\0';
     in->len = copied;
+    // history_cancel must reach a running sync, which occupies the worker: flag it right here.
+    if (std::strstr(in->data, "\"history_cancel\"") != nullptr) history_cancel_ = true;
     if (xQueueSend(inbound_, in, 0) != pdTRUE) return BLE_ATT_ERR_PREPARE_QUEUE_FULL;
     return 0;
   }
@@ -553,6 +557,94 @@ void BleGateway::workerRun() {
   }
 }
 
+uint16_t BleGateway::mtuOf(uint16_t conn_handle) {
+  uint16_t mtu = 23;
+  xSemaphoreTake(conn_mutex_, portMAX_DELAY);
+  if (Conn* c = findConn(conn_handle)) mtu = c->mtu;
+  xSemaphoreGive(conn_mutex_);
+  return mtu;
+}
+
+namespace {
+
+constexpr std::size_t kHistoryBatch = 200;
+
+struct HistoryBatch {
+  protocol::HistoryRecord records[kHistoryBatch];
+  std::size_t n = 0;
+};
+
+}  // namespace
+
+void BleGateway::streamHistory(uint16_t conn, uint32_t seq, uint32_t since) {
+  history_cancel_ = false;
+  const uint32_t total = d_.history->countSince(since);
+  char res[32];
+  std::snprintf(res, sizeof(res), "{\"count\":%lu}", static_cast<unsigned long>(total));
+  respondOk(conn, seq, res);
+
+  const std::size_t payload = static_cast<std::size_t>(mtuOf(conn)) - 3;
+  const std::size_t per_frame =
+      std::min<std::size_t>(255, (payload - protocol::kHistoryFrameHeader) / protocol::kHistoryRecordSize);
+  if (per_frame == 0) {
+    ESP_LOGW(kTag, "MTU too small for history");
+    return;
+  }
+
+  // Read in batches so the journal lock is never held while waiting on the radio.
+  static HistoryBatch batch;
+  uint8_t frame[256];
+  uint16_t frames = 0;
+  uint32_t sent = 0;
+  uint32_t cursor = since;
+  bool done = false;
+  while (!done && !history_cancel_.load()) {
+    batch.n = 0;
+    d_.history->forEach(
+        cursor,
+        [](const protocol::HistoryRecord& r, void* ctx) {
+          auto* b = static_cast<HistoryBatch*>(ctx);
+          b->records[b->n++] = r;
+          return b->n < kHistoryBatch;
+        },
+        &batch);
+    if (batch.n == 0) break;
+    done = batch.n < kHistoryBatch;
+    cursor = batch.records[batch.n - 1].ts + 1;  // records are 1 per history period, ts are unique
+
+    for (std::size_t i = 0; i < batch.n && !history_cancel_.load(); i += per_frame) {
+      const std::size_t count = std::min(per_frame, batch.n - i);
+      frame[0] = protocol::kHistoryFrameData;
+      frame[1] = static_cast<uint8_t>(count);
+      frame[2] = static_cast<uint8_t>(frames);
+      frame[3] = static_cast<uint8_t>(frames >> 8);
+      for (std::size_t k = 0; k < count; ++k) {
+        protocol::encodeHistory(batch.records[i + k], &frame[protocol::kHistoryFrameHeader + k * protocol::kHistoryRecordSize], false);
+      }
+      const std::size_t len = protocol::kHistoryFrameHeader + count * protocol::kHistoryRecordSize;
+      if (!notifyRaw(conn, history_handle_, frame, len, true)) {
+        ESP_LOGW(kTag, "history stream interrupted after %lu records", static_cast<unsigned long>(sent));
+        return;
+      }
+      ++frames;
+      sent += static_cast<uint32_t>(count);
+    }
+  }
+
+  frame[0] = protocol::kHistoryFrameEnd;
+  frame[1] = 0;
+  frame[2] = static_cast<uint8_t>(frames);
+  frame[3] = static_cast<uint8_t>(frames >> 8);
+  notifyRaw(conn, history_handle_, frame, protocol::kHistoryFrameHeader, true);
+  char done_json[64];
+  const int n = std::snprintf(done_json, sizeof(done_json), "{\"evt\":\"history_done\",\"count\":%lu}",
+                              static_cast<unsigned long>(sent));
+  sendEvt(done_json, static_cast<std::size_t>(n), conn, true);
+  ESP_LOGI(kTag, "history sync: %lu records in %u frames%s", static_cast<unsigned long>(sent), frames,
+           history_cancel_.load() ? " (cancelled)" : "");
+  history_cancel_ = false;
+}
+
 void BleGateway::respondOk(uint16_t conn_handle, uint32_t seq, const char* res_json) {
   const int n = std::snprintf(response_, sizeof(response_), "{\"seq\":%lu,\"ok\":true,\"res\":%s}",
                               static_cast<unsigned long>(seq), (res_json && res_json[0]) ? res_json : "{}");
@@ -658,8 +750,25 @@ void BleGateway::handleCommand(uint16_t conn, const char* json, std::size_t len)
     }
     return respondOk(conn, seq, "{}");
   }
-  if (std::strncmp(name, "history_", 8) == 0) {
-    return respondErr(conn, seq, "internal", "history arrives in F5");
+  if (std::strcmp(name, "history_info") == 0) {
+    if (d_.history == nullptr || !d_.history->ready()) return respondErr(conn, seq, "internal", "history unavailable");
+    const platform::HistoryLog::Info i = d_.history->info();
+    char res[128];
+    std::snprintf(res, sizeof(res), "{\"count\":%lu,\"oldest\":%lu,\"newest\":%lu,\"period\":%u,\"capacity\":%lu}",
+                  static_cast<unsigned long>(i.count), static_cast<unsigned long>(i.oldest),
+                  static_cast<unsigned long>(i.newest), static_cast<unsigned>(d_.app->historyPeriodSeconds()),
+                  static_cast<unsigned long>(i.capacity));
+    return respondOk(conn, seq, res);
+  }
+  if (std::strcmp(name, "history_sync") == 0) {
+    if (d_.history == nullptr || !d_.history->ready()) return respondErr(conn, seq, "internal", "history unavailable");
+    double since = 0;
+    num(root.ptr, "since", since);
+    return streamHistory(conn, seq, since > 0 ? static_cast<uint32_t>(since) : 0);
+  }
+  if (std::strcmp(name, "history_cancel") == 0) {
+    history_cancel_ = false;  // nothing is running if we got here
+    return respondOk(conn, seq, "{}");
   }
 
   const CmdName* spec = nullptr;

@@ -4,11 +4,13 @@
 // recent files, the stepped-heating / reprint state machine and the device config.
 // Other tasks only post events or call commands; nothing else touches this state.
 
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 
 #include "bambu_client/bambu_client.hpp"
 #include "config_store/config_store.hpp"
+#include "history_log/history_log.hpp"
 #include "domain/alert_policy.hpp"
 #include "domain/config_model.hpp"
 #include "domain/heat_plan.hpp"
@@ -87,6 +89,7 @@ class AppCore {
     BambuClient* bambu = nullptr;
     platform::WifiManager* wifi = nullptr;
     platform::TimeService* time = nullptr;
+    platform::HistoryLog* history = nullptr;
   };
 
   // Outputs towards the BLE gateway; called from the app_core task, must not block.
@@ -103,6 +106,7 @@ class AppCore {
   // Latest published snapshots, safe from any task.
   protocol::StateBytes latestState() const;
   std::size_t latestPrinter(char* buf, std::size_t cap) const;
+  uint16_t historyPeriodSeconds() const { return history_period_s_.load(); }
 
   // Synchronous call from another task. reply: caller-owned queue, length 1, item size
   // sizeof(CommandResult). Returns false on timeout.
@@ -143,6 +147,7 @@ class AppCore {
   void handleCommand(const Command& cmd, QueueHandle_t reply, uint32_t now_ms);
   void tickPrinter(uint32_t now_ms);
   void tickPending(uint32_t now_ms);
+  void recordHistory(uint32_t now_ms);
 
   // Commands
   void cmdStatus();
@@ -221,6 +226,9 @@ class AppCore {
   uint32_t pending_deadline_ms_ = 0;
 
   Sinks sinks_{};
+  std::atomic<uint16_t> history_period_s_{300};
+  bool history_recorded_once_ = false;
+  uint32_t last_history_ms_ = 0;
   mutable portMUX_TYPE snapshot_mux_ = portMUX_INITIALIZER_UNLOCKED;
   protocol::StateBytes state_bytes_{};
   char printer_json_[256] = {};

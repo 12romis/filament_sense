@@ -75,6 +75,7 @@ esp_err_t AppCore::start(const Deps& deps, const domain::DeviceConfig& config) {
   d_ = deps;
   config_ = config;
   ledger_.configure(ledgerConfig(config_));
+  history_period_s_ = config_.scale.history_period_s;
   weight_alerts_.configure(weightAlertConfig(config_));
   humidity_alerts_.configure(humidityAlertConfig(config_));
 
@@ -111,6 +112,7 @@ void AppCore::run() {
     const uint32_t now = nowMs();
     tickPending(now);
     tickPrinter(now);
+    recordHistory(now);
     publishState(now, false);
     publishPrinter(now);
   }
@@ -723,7 +725,7 @@ void AppCore::cmdFactoryReset(const char* scope) {
     config_ = scratch_config_;
     applyConfig(mask);
   }
-  // history: ring buffer arrives in F5
+  if (history && d_.history != nullptr) d_.history->clear();
   succeed("{}", "factory reset: %s", scope);
 }
 
@@ -738,6 +740,7 @@ void AppCore::applyConfig(uint32_t mask) {
   }
   if (mask & domain::kSubScale) {
     ledger_.configure(ledgerConfig(config_));
+    history_period_s_ = config_.scale.history_period_s;
     ESP_LOGI(kTag, "scale.stable_range_g applies to the weight filter after reboot");
   }
 }
@@ -909,6 +912,39 @@ void AppCore::tickPrinter(uint32_t now_ms) {
     printer_state_ = PrinterCmdState::kWaitingReprint;
     reprint_wait_start_ms_ = now_ms;
   }
+}
+
+// ---------------------------------------------------------------------------- history
+
+void AppCore::recordHistory(uint32_t now_ms) {
+  if (d_.history == nullptr || !d_.history->ready()) return;
+  const uint32_t period_ms = static_cast<uint32_t>(history_period_s_.load()) * 1000;
+  if (history_recorded_once_ && (now_ms - last_history_ms_) < period_ms) return;
+  const uint32_t ts = platform::TimeService::nowEpoch();
+  if (ts == 0) return;  // contract v2 §7: no records without synchronised time
+
+  namespace hf = protocol::history_flags;
+  const SensorSnapshot s = d_.sensors->snapshot();
+  protocol::HistoryRecord r;
+  r.ts = ts;
+  r.spool_id = ledger_.hasSpool() ? ledger_.spool().info.id : 0;
+  r.gross_g = !s.weight_valid ? NAN : s.stable ? s.stable_g : s.filtered_g;
+  if (const auto rem = ledger_.remainingGrams(); rem.has_value() && std::isfinite(*rem)) {
+    r.remaining_g = static_cast<int16_t>(std::lround(std::fmax(-32767.0F, std::fmin(32767.0F, *rem))));
+  }
+  if (s.env_ok) {
+    r.temp_c_x100 = static_cast<int16_t>(std::lround(s.temp_c * 100.0F));
+    r.humidity_x100 = static_cast<uint16_t>(std::lround(s.humidity_pct * 100.0F));
+    r.pressure_hpa_x10 = static_cast<uint16_t>(std::lround(s.pressure_hpa * 10.0F));
+    r.flags |= hf::kEnvValid;
+  }
+  if (s.stable) r.flags |= hf::kWeightStable;
+  if (monitor_.printActive()) r.flags |= hf::kDuringPrint;
+  if (monitor_.isRunning()) r.flags |= hf::kPrinterRunning;
+
+  history_recorded_once_ = true;
+  last_history_ms_ = now_ms;
+  if (d_.history->append(r) != ESP_OK) ESP_LOGW(kTag, "history append failed");
 }
 
 // ---------------------------------------------------------------------------- BLE outputs

@@ -33,6 +33,7 @@ add_subdirectory(${FS_COMPONENTS}/domain ${CMAKE_BINARY_DIR}/domain)
 add_subdirectory(${FS_COMPONENTS}/protocol ${CMAKE_BINARY_DIR}/protocol)
 add_subdirectory(${FS_COMPONENTS}/bambu_codec ${CMAKE_BINARY_DIR}/bambu_codec)
 add_subdirectory(${FS_COMPONENTS}/config_json ${CMAKE_BINARY_DIR}/config_json)
+add_subdirectory(${FS_COMPONENTS}/history_ring ${CMAKE_BINARY_DIR}/history_ring)
 
 # Hardware-independent parts of driver components (their IDF CMakeLists are not used here).
 set(FS_DRIVERS ${FS_COMPONENTS}/drivers)
@@ -45,7 +46,7 @@ target_include_directories(drivers_pure PUBLIC
   ${FS_DRIVERS}/buttons/include
   ${FS_DRIVERS}/status_led/include)
 
-foreach(lib domain protocol bambu_codec config_json drivers_pure)
+foreach(lib domain protocol bambu_codec config_json history_ring drivers_pure)
   target_compile_options(${lib} PRIVATE -Wall -Wextra -Wpedantic -Werror)
 endforeach()
 
@@ -65,13 +66,14 @@ add_executable(host_tests
   test_evt_frame.cpp
   test_config_model.cpp
   test_heat_plan.cpp
+  test_history.cpp
   test_print_tracker.cpp
   test_scale_filter.cpp
   test_spool_ledger.cpp
   test_spool_math.cpp
   test_state_codec.cpp)
 target_compile_options(host_tests PRIVATE -Wall -Wextra -Werror)
-target_link_libraries(host_tests PRIVATE domain protocol bambu_codec config_json drivers_pure cjson GTest::gtest_main)
+target_link_libraries(host_tests PRIVATE domain protocol bambu_codec config_json history_ring drivers_pure cjson GTest::gtest_main)
 target_compile_definitions(host_tests PRIVATE FS_REPO_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../..")
 
 include(GoogleTest)
