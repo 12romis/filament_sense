@@ -55,3 +55,16 @@ TEST(PrintTracker, LongFileNameKeepsTail) {
   EXPECT_EQ(kept.size(), 95U);
   EXPECT_EQ(kept.substr(kept.size() - 14), "_plate_2.gcode");
 }
+
+TEST(PrintTracker, ResumeAfterRebootReportsUsageAndDuration) {
+  PrintTracker t(30000);
+  // Rebooted 600 s into a print that started at 3325 g; the tick restarted near zero.
+  t.resume("plate.3mf", 3325.0F, 600, 1000);
+  EXPECT_TRUE(t.printing());
+  t.onPrintEnded(61000);  // finished 60 s after the reboot
+  const auto usage = t.onStableWeight(3300.0F, false, 61000 + 30000);
+  ASSERT_TRUE(usage.has_value());
+  EXPECT_NEAR(usage->grams, 25.0F, 0.01F);
+  EXPECT_EQ(usage->duration_s, 660U);
+  EXPECT_STREQ(usage->file.data(), "plate.3mf");
+}

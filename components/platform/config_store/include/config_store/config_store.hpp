@@ -43,6 +43,16 @@ class ConfigStore {
   esp_err_t saveSpool(const domain::ActiveSpool& spool) const;
   esp_err_t clearSpool() const;
 
+  // Print in progress: idle weight before it started, so "used X g" survives a reboot mid-print.
+  struct PrintStart {
+    char file[96];
+    float start_gross_g;
+    uint32_t start_epoch;  // 0 when the clock was not synced
+  };
+  esp_err_t loadPrintStart(PrintStart& out) const;  // ESP_ERR_NOT_FOUND when none
+  esp_err_t savePrintStart(const PrintStart& start) const;
+  esp_err_t clearPrintStart() const;
+
   esp_err_t loadAlertMask(uint8_t& out) const;
   esp_err_t saveAlertMask(uint8_t mask) const;
 

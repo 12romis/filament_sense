@@ -23,6 +23,7 @@ constexpr const char* kKeyOffset = "offset";
 constexpr const char* kKeyUpg = "upg";
 constexpr const char* kKeySpool = "spool";
 constexpr const char* kKeyAlerts = "alerts";
+constexpr const char* kKeyPrint = "print";
 constexpr const char* kKeyMigrated = "migrated";
 constexpr const char* kKeyFilesList = "list";
 constexpr const char* kKeyFilesUrls = "urls";
@@ -221,6 +222,34 @@ esp_err_t ConfigStore::clearSpool() const {
   if (err == ESP_ERR_NVS_NOT_FOUND) err = ESP_OK;
   if (err == ESP_OK) err = nvs_erase_key(h.get(), kKeyAlerts);
   if (err == ESP_ERR_NVS_NOT_FOUND) err = ESP_OK;
+  if (err == ESP_OK) err = h.commit();
+  return err;
+}
+
+esp_err_t ConfigStore::loadPrintStart(PrintStart& out) const {
+  Handle h(kNsSpool, NVS_READONLY);
+  if (h.err() != ESP_OK) return ESP_ERR_NOT_FOUND;
+  size_t len = sizeof(out);
+  const esp_err_t err = nvs_get_blob(h.get(), kKeyPrint, &out, &len);
+  if (err != ESP_OK) return err;
+  if (len != sizeof(out)) return ESP_ERR_INVALID_SIZE;
+  out.file[sizeof(out.file) - 1] = '\0';
+  return ESP_OK;
+}
+
+esp_err_t ConfigStore::savePrintStart(const PrintStart& start) const {
+  Handle h(kNsSpool, NVS_READWRITE);
+  if (h.err() != ESP_OK) return h.err();
+  esp_err_t err = nvs_set_blob(h.get(), kKeyPrint, &start, sizeof(start));
+  if (err == ESP_OK) err = h.commit();
+  return err;
+}
+
+esp_err_t ConfigStore::clearPrintStart() const {
+  Handle h(kNsSpool, NVS_READWRITE);
+  if (h.err() != ESP_OK) return h.err();
+  esp_err_t err = nvs_erase_key(h.get(), kKeyPrint);
+  if (err == ESP_ERR_NVS_NOT_FOUND) return ESP_OK;
   if (err == ESP_OK) err = h.commit();
   return err;
 }

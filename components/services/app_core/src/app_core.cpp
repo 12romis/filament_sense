@@ -239,7 +239,7 @@ void AppCore::handleStableWeight(float gross_g, uint32_t now_ms) {
   switch (ledger_.onStableWeight(gross_g, during_print)) {
     case domain::LedgerEvent::kRemoved:
       ESP_LOGI(kTag, "spool removed from the scale");
-      tracker_.cancel();
+      cancelTracking();
       emit("{\"evt\":\"spool_removed\",\"gross\":%.1f}", d(gross_g));
       break;
     case domain::LedgerEvent::kReturned:
@@ -249,7 +249,7 @@ void AppCore::handleStableWeight(float gross_g, uint32_t now_ms) {
       break;
     case domain::LedgerEvent::kSuspectNew:
       ESP_LOGI(kTag, "different weight on the scale: %.1f g", d(gross_g));
-      tracker_.cancel();
+      cancelTracking();
       emit("{\"evt\":\"suspect_new\",\"gross\":%.1f,\"delta\":%.1f}", d(gross_g),
            d(gross_g - ledger_.lastPresentGross()));
       domain::formatSuspectNew(text_, sizeof(text_), gross_g);
@@ -290,6 +290,45 @@ void AppCore::handleEnv(float, float humidity_pct, float, uint32_t now_ms) {
   }
 }
 
+void AppCore::cancelTracking() {
+  if (tracker_.tracking()) d_.store->clearPrintStart();
+  tracker_.cancel();
+}
+
+void AppCore::persistPrintStart() {
+  if (!tracker_.printing()) {
+    d_.store->clearPrintStart();  // no idle weight before this print: nothing to resume
+    return;
+  }
+  platform::ConfigStore::PrintStart start{};
+  std::snprintf(start.file, sizeof(start.file), "%s", tracker_.file().data());
+  start.start_gross_g = tracker_.startGross();
+  start.start_epoch = platform::TimeService::nowEpoch();
+  if (d_.store->savePrintStart(start) != ESP_OK) ESP_LOGW(kTag, "print start not persisted");
+}
+
+// Restarted mid-print (power cut, update): pick up the idle weight saved when it started.
+void AppCore::resumeTracking(const char* file, uint32_t now_ms) {
+  platform::ConfigStore::PrintStart start{};
+  if (d_.store->loadPrintStart(start) != ESP_OK) {
+    ESP_LOGI(kTag, "print in progress, no saved start: usage will not be reported");
+    return;
+  }
+  domain::PrintTracker probe;
+  probe.onPrintStarted(file, start.start_gross_g, 0);  // normalises the name the same way
+  if (std::strcmp(probe.file().data(), start.file) != 0) {
+    ESP_LOGI(kTag, "print in progress is not the saved one: usage will not be reported");
+    d_.store->clearPrintStart();
+    return;
+  }
+  const uint32_t now_epoch = platform::TimeService::nowEpoch();
+  const uint32_t elapsed =
+      (start.start_epoch != 0 && now_epoch > start.start_epoch) ? now_epoch - start.start_epoch : 0;
+  tracker_.resume(file, start.start_gross_g, elapsed, now_ms);
+  ESP_LOGI(kTag, "resumed print tracking: %s, start %.1f g, %lu s ago", start.file, d(start.start_gross_g),
+           static_cast<unsigned long>(elapsed));
+}
+
 void AppCore::handleReport(const domain::BambuReport& report, uint32_t now_ms) {
   const domain::MonitorUpdate u = monitor_.apply(report);
   printer_dirty_ = true;
@@ -300,16 +339,20 @@ void AppCore::handleReport(const domain::BambuReport& report, uint32_t now_ms) {
     persistFiles();
   }
 
+  if (u.active_at_start.has_value()) resumeTracking(u.active_at_start->data(), now_ms);
+
   if (u.print.has_value()) {
     const domain::PrintEvent& e = *u.print;
     switch (e.type) {
       case domain::PrintEventType::kStarted:
         tracker_.onPrintStarted(e.file.data(),
                                 has_idle_weight_ ? std::optional<float>(last_idle_gross_g_) : std::nullopt, now_ms);
+        persistPrintStart();
         break;
       case domain::PrintEventType::kFinished:
       case domain::PrintEventType::kStopped:
         tracker_.onPrintEnded(now_ms);
+        d_.store->clearPrintStart();
         break;
       case domain::PrintEventType::kPaused:
         break;  // the print continues after resume
@@ -500,7 +543,7 @@ void AppCore::finishNewSpool(float gross_g) {
 
   const domain::Registration r = ledger_.registerNew(info, gross_g, platform::TimeService::nowEpoch());
   weight_alerts_.reset();
-  tracker_.cancel();
+  cancelTracking();
   persistSpool();
   persistAlerts();
 
@@ -540,7 +583,7 @@ void AppCore::cmdActivateSpool(const Command& cmd) {
   const SensorSnapshot s = d_.sensors->snapshot();
   ledger_.activate(spool, s.stable ? std::optional<float>(s.stable_g) : std::nullopt);
   weight_alerts_.reset();
-  tracker_.cancel();
+  cancelTracking();
   persistSpool();
   persistAlerts();
   char res[96];
@@ -570,7 +613,7 @@ void AppCore::cmdArchiveSpool(const Command& cmd) {
   const uint32_t id = cmd.spool_id != 0 ? cmd.spool_id : ledger_.spool().info.id;
   if (!ledger_.archive(id)) return fail("spool_mismatch", "spool id differs from the active one");
   weight_alerts_.reset();
-  tracker_.cancel();
+  cancelTracking();
   d_.store->clearSpool();
   succeed("{}", "spool archived");
 }
@@ -710,7 +753,7 @@ void AppCore::cmdFactoryReset(const char* scope) {
   if (spool && ledger_.hasSpool()) {
     ledger_.archive(ledger_.spool().info.id);
     weight_alerts_.reset();
-    tracker_.cancel();
+    cancelTracking();
     d_.store->clearSpool();
   }
   if (calib) {

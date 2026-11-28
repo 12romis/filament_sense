@@ -144,6 +144,9 @@ class AppCore {
   void handleStableWeight(float gross_g, uint32_t now_ms);
   void handleEnv(float temp_c, float humidity_pct, float pressure_hpa, uint32_t now_ms);
   void handleReport(const domain::BambuReport& report, uint32_t now_ms);
+  void cancelTracking();
+  void persistPrintStart();
+  void resumeTracking(const char* file, uint32_t now_ms);
   void handleCommand(const Command& cmd, QueueHandle_t reply, uint32_t now_ms);
   void tickPrinter(uint32_t now_ms);
   void tickPending(uint32_t now_ms);

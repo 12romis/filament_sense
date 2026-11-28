@@ -137,3 +137,16 @@ TEST(PrinterMonitor, OwnProjectFileEchoKeepsLearnedParam) {
   m.apply(own);
   EXPECT_STREQ(m.lastProjectParam(), "Metadata/plate_3.gcode");
 }
+
+TEST(PrinterMonitor, ReportsPrintAlreadyRunningAtStart) {
+  PrinterMonitor m;
+  const MonitorUpdate u = m.apply(state("RUNNING", nullptr, "plate.3mf"));
+  ASSERT_TRUE(u.active_at_start.has_value());
+  EXPECT_STREQ(u.active_at_start->data(), "plate.3mf");
+  EXPECT_FALSE(u.print.has_value());
+}
+
+TEST(PrinterMonitor, IdleAtStartIsNotActive) {
+  PrinterMonitor m;
+  EXPECT_FALSE(m.apply(state("IDLE")).active_at_start.has_value());
+}

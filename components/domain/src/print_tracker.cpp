@@ -1,6 +1,7 @@
 #include "domain/print_tracker.hpp"
 
 #include <cmath>
+#include <cstring>
 
 namespace fsense::domain {
 
@@ -19,6 +20,11 @@ void PrintTracker::onPrintStarted(const char* file, std::optional<float> idle_gr
   start_gross_g_ = *idle_gross_g;
   started_ms_ = now_ms;
   phase_ = Phase::kPrinting;
+}
+
+void PrintTracker::resume(const char* file, float start_gross_g, uint32_t elapsed_s, uint32_t now_ms) {
+  onPrintStarted(file, start_gross_g, now_ms);
+  if (phase_ == Phase::kPrinting) started_ms_ = now_ms - elapsed_s * 1000U;  // wraps like the tick does
 }
 
 void PrintTracker::onPrintEnded(uint32_t now_ms) {

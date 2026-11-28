@@ -110,6 +110,11 @@ MonitorUpdate PrinterMonitor::apply(const BambuReport& r) {
   if (!initial_state_seen_) {
     copyTrunc(last_state_, state);
     initial_state_seen_ = true;
+    if (isRunningState(state) || isPausedState(state)) {
+      FixedStr<96> file{};
+      copyTrunc(file, file_name);
+      update.active_at_start = file;
+    }
     return update;
   }
   if (eq(last_state_.data(), state)) return update;

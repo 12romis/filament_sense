@@ -23,11 +23,16 @@ class PrintTracker {
   // idle_gross_g: last stable weight taken while the printer was idle.
   void onPrintStarted(const char* file, std::optional<float> idle_gross_g, uint32_t now_ms);
   void onPrintEnded(uint32_t now_ms);
+  // Continue a print that started before a reboot, from the persisted idle weight.
+  void resume(const char* file, float start_gross_g, uint32_t elapsed_s, uint32_t now_ms);
   void cancel() { phase_ = Phase::kIdle; }  // e.g. spool swapped mid-print
 
   std::optional<PrintUsage> onStableWeight(float gross_g, bool during_print, uint32_t now_ms);
 
   bool tracking() const { return phase_ != Phase::kIdle; }
+  bool printing() const { return phase_ == Phase::kPrinting; }
+  const FixedStr<96>& file() const { return file_; }
+  float startGross() const { return start_gross_g_; }
 
  private:
   enum class Phase : uint8_t { kIdle, kPrinting, kSettling };

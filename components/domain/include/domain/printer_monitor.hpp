@@ -69,6 +69,8 @@ struct MonitorUpdate {
   std::optional<PrintEvent> print;
   std::optional<LearnedFile> learned;
   bool runout = false;  // extruder sensor lost filament while a print was active
+  // First report after boot shows a print already running/paused (we restarted mid-print).
+  std::optional<FixedStr<96>> active_at_start;
 };
 
 // Our own project_file commands use this sequence_id so their echo does not overwrite
