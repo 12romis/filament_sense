@@ -79,7 +79,35 @@ esp_err_t getString(nvs_handle_t h, const char* key, char* buf, size_t cap) {
 
 }  // namespace
 
-esp_err_t ConfigStore::init() { return migrateFromArduino(); }
+esp_err_t ConfigStore::init() {
+  const esp_err_t err = migrateFromArduino();
+  if (err == ESP_OK) purgeLegacy();
+  return err;
+}
+
+// Everything the Arduino build kept in "filamentsense" now lives in fs_cal / fs_spool /
+// fs_cfg / fs_files, so once the migration is marked done the old keys only eat space in the
+// 20 KB NVS partition. Rolling back to the Arduino firmware (tag arduino-final) then starts
+// without calibration.
+void ConfigStore::purgeLegacy() {
+  {
+    Handle legacy(kLegacyNs, NVS_READONLY);
+    if (legacy.err() != ESP_OK) return;  // namespace absent (never existed or already erased)
+    nvs_iterator_t it = nullptr;
+    const bool has_keys = nvs_entry_find_in_handle(legacy.get(), NVS_TYPE_ANY, &it) == ESP_OK;
+    nvs_release_iterator(it);
+    if (!has_keys) return;
+  }
+  Handle legacy(kLegacyNs, NVS_READWRITE);
+  esp_err_t err = legacy.err();
+  if (err == ESP_OK) err = nvs_erase_all(legacy.get());
+  if (err == ESP_OK) err = legacy.commit();
+  if (err == ESP_OK) {
+    ESP_LOGI(kTag, "legacy Arduino data removed (namespace %s)", kLegacyNs);
+  } else {
+    ESP_LOGW(kTag, "legacy cleanup failed: %s", esp_err_to_name(err));
+  }
+}
 
 esp_err_t ConfigStore::loadConfig(domain::DeviceConfig& out) const {
   out = domain::defaultConfig();

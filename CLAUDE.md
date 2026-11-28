@@ -80,13 +80,16 @@ tools/ble_cli.py              тестер BLE-протоколу (bleak)
 
 ---
 
+## BLE-сполучення
+Нове сполучення приймається лише у вікні після утримання кнопки 1; вікно закривається після першого успішного bond. **Рішення приймається в `ble_hs_cfg.store_write_cb`** (запис нових ключів), а не на `BLE_GAP_EVENT_PARING_COMPLETE`: NimBLE шле цю подію й тоді, коли bonded-телефон лише відновлює шифрування. Колбек ставиться в `sync`, бо старт хоста (`ble_hs_pvcy`) повторно викликає `ble_store_config_init()` і перезаписує його.
+
 ## Історія (F5, ADR 0007)
 Розділ `history` (320 КБ, ≈ 47 днів): сектори 4 КБ, 170 записів по 24 Б, CRC-16 у кожному записі, найстаріший сектор стирається при переповненні. `app_core` пише запис кожні `scale.history_period_s` лише з синхронізованим часом; `ble_gateway` віддає його командою `history_sync{since}` кадрами `HISTORY`.
 
 ## Конфігурація
 Увесь змінний конфіг — у NVS (`domain::DeviceConfig`), секрети тільки на запис. Ключі — `cfg keys` у консолі або контракт v2 §8. Через BLE — `get_config` / `set_config{patch}`, з консолі — `cfg set <ключ> <значення>`. Перезапускаються лише змінені підсистеми.
 
-Розділ NVS **має лишатися на 0x9000 розміром 0x5000** — як в Arduino-збірці, інакше старі дані зітруться й міграція не спрацює.
+Розділ NVS **має лишатися на 0x9000 розміром 0x5000** — як в Arduino-збірці, інакше старі дані зітруться й міграція не спрацює. Після міграції (`fs_meta:migrated=1`) старий namespace `filamentsense` стирається (`ConfigStore::purgeLegacy`).
 
 ## Консоль (USB Serial/JTAG, `fs> `)
 `weight`, `env`, `status`, `report`, `calib show|zero|known <г>`, `spool show|new <номінал> [core=<г>] [назва]|update …|archive`, `printer status|files|heat_bed|heat_nozzle|cancel|reprint [файл] [bed=<C>]|load [C]|unload`, `cfg show|migration|keys|set`, `diag`, `reboot`.

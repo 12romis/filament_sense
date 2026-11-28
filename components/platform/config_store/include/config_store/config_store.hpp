@@ -54,6 +54,7 @@ class ConfigStore {
 
  private:
   esp_err_t migrateFromArduino();
+  void purgeLegacy();
 
   MigrationReport migration_{};
 };
