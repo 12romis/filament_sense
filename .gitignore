@@ -1,7 +1,6 @@
-.pio/
 .vscode/
+# Arduino-era secrets file kept locally only, never commit
 include/config/WifiConfig.h
-.venv/
 tmp.txt
 
 # ESP-IDF (v2)
@@ -10,3 +9,7 @@ build-host/
 sdkconfig
 sdkconfig.old
 managed_components/
+
+# Python tools
+__pycache__/
+.venv/

@@ -1,6 +1,6 @@
 Архітектура, BLE протокол, MQTT payload — у CLAUDE.md
 
-Правила кодування (гілка v2-idf, ESP-IDF; Arduino-код у src/ — лише референс до фази F6):
+Правила кодування (ESP-IDF; Arduino-версія — тег arduino-final):
 - ESP-IDF v6.1, без Arduino; рішення — docs/adr/, план — docs/refactor-plan.md
 - BLE-протокол — docs/shared/02_ble_contract_v2.md, зміни одночасно з Android
 - C++17 без exceptions/RTTI, статичні таски й черги, heap лише для TLS/cJSON/NimBLE

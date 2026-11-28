@@ -1,68 +1,17 @@
 # Архітектура
 
-## ESP32 firmware (`filament_sense/`)
+## ESP32 firmware (`filament_sense/`, v2)
 
-### Стек
-PlatformIO + Arduino, target `esp32-c6-devkitc-1`, partition `huge_app.csv`.
+ESP-IDF v6.1 без Arduino. Повний опис шарів, тасків, конфігу й нюансів Bambu MQTT — у [`CLAUDE.md`](../../CLAUDE.md) прошивки, рішення — у [`docs/adr/`](../adr/README.md).
 
-### Бібліотеки (`platformio.ini`)
-- `bogde/HX711 ^0.7.5` — АЦП для тензодатчиків
-- `knolleary/PubSubClient ^2.8` — MQTT
-- `bblanchon/ArduinoJson ^7.4.2` — JSON
-- `h2zero/NimBLE-Arduino ^2.2.3` — BLE
-
-### Структура
-```
-include/config/
-  HardwareConfig.h          # піни, пороги, кнопки, LED_PIN=15
-  WifiConfig.h.example      # шаблон секретів (копіювати в WifiConfig.h)
-src/
-  main.cpp                  # setup()/loop() → app::Application
-  app/
-    Application.{h,cpp}     # orchestration: кнопки, вимір, baseline, alerts
-    NetworkService.{h,cpp}  # Wi-Fi, NTP, Telegram
-    BambuMqttListener.{h,cpp}  # MQTT подій принтера Bambu P1S
-    StatusReport.{h,cpp}    # формула залишку + текст статусу
-    CalibrationConsole.{h,cpp}  # Serial-команди: calib tare/known/show
-  ble/
-    BleService.{h,cpp}      # NimBLE сервер, advertising, characteristics
-  config/
-    BleConfig.h             # UUID, kBleDeviceName="FilamentSense"
-  domain/
-    FilamentSenseService.{h,cpp}  # порожній placeholder для бізнес-логіки
-  hal/
-    hx711/                  # абстракція HX711
-    scale/ScaleManager      # читання ваги з калібруванням
-    buttons/ButtonInput     # 2 кнопки на GPIO18 (baseline) / GPIO19 (status)
-  storage/
-    FlashStore.{h,cpp}      # Preferences: baseline, timestamp, калібровка, alert flags
-```
-
-### Loop (Application.cpp)
-- Tick 10 мс, вимір ваги 1×/хв.
-- Кнопка #1 (GPIO18) — зберегти `baselineWeight` (snapshot брутто) у flash.
-- Кнопка #2 (GPIO19) — manual Telegram-звіт.
-- Bambu MQTT events → Telegram.
-- Автоалерти 500/100/10 г через Telegram (антиспам через прапори у flash).
-
-### Поточний стан BLE
-Скелет створено, **не підключено до Application**:
-- `BleService::begin()` піднімає server, створює 5 spool chars + env + count + cmd + config, advertise як `FilamentSense`.
-- Усі дані-характеристики ініціалізуються нулями і **ніколи не оновлюються з ScaleManager**.
-- `CmdCallbacks::onWrite` лише логує JSON у Serial, не парсить.
-- `BleService::tick()` порожній.
-- LED світиться при BLE-підключенні.
-
-### Формула залишку (`StatusReport.cpp`)
-```
-remaining = -(baselineWeight - currentGross - kFilamentSpoolWeightGrams)
-         = currentGross + kFilamentSpoolWeightGrams - baselineWeight
-```
-де `baselineWeight` = snapshot брутто на момент кнопки #1, `kFilamentSpoolWeightGrams` = 3000 г за замовчуванням (іменування плутає — фактично це початкова вага філаменту, не tare котушки).
-
----
+Коротко:
+- `components/domain`, `protocol`, `bambu_codec`, `config_json` — чиста логіка без IDF, покрита host-тестами.
+- `app_core` — єдиний власник стану; `sensor_service`, `bambu_client`, `notifier`, `ble_gateway`, `dev_console` спілкуються з ним через черги.
+- Конфіг і секрети — у NVS, налаштовуються через BLE (`set_config`) або консоль.
 
 ## Android app (`filament_sense_app/`)
+
+> Стан на 2026-11-28: клієнт протоколу **v2** — на гілці застосунку `feat/ble-v2` (етап A2), у `main` застосунку ще v1. Нижче описано структуру до A2; нові частини — `data/ble/protocol/` (STATE, EVT, команди), `DeviceRepository` з конфігом пристрою, `PrinterRepository`, прив'язка котушок до `spool_id`.
 
 ### Стек
 - Kotlin 2.1.20, AGP 9.1.0, KSP 2.1.20-2.0.1
@@ -127,38 +76,22 @@ ui/
 
 ---
 
-## Взаємодія ESP32 ↔ Android
+## Взаємодія ESP32 ↔ Android (протокол v2)
 
 ```
-┌─────────────────────────┐                ┌─────────────────────────┐
-│ ESP32-C6                │                │ Android app             │
-│                         │  BLE GATT      │                         │
-│  ScaleManager (HX711)   │ ──────NOTIFY──>│  BleManager (blessed)   │
-│  ENV sensor (TODO)      │ ──────NOTIFY──>│   → BleDataParser       │
-│                         │                │   → SpoolRepository     │
-│  CmdCallbacks (JSON)    │ <─────WRITE────│     (live → active spool│
-│                         │                │      in Room)           │
-│  Wi-Fi → Telegram       │                │                         │
-│  MQTT ← Bambu P1S       │                │  UI (Compose)           │
-└─────────────────────────┘                └─────────────────────────┘
+┌──────────────────────────────┐   BLE GATT (LE SC bonding)  ┌──────────────────────────┐
+│ ESP32-C6                     │                             │ Android                  │
+│  sensor ──► app_core ──┬────►│ STATE   notify (44 Б)  ────►│ живі дані                │
+│  bambu_client ─────────┤     │ PRINTER notify (JSON)  ────►│ екран принтера           │
+│                        ├────►│ EVT     відповіді/події ───►│ результати команд        │
+│  ble_gateway ◄─────────┘◄────│ CMD     JSON із seq   ◄─────│ команди й конфіг         │
+│  notifier ──► Telegram       │ HISTORY (F5)          ────►│ Room: історія            │
+│  Wi-Fi ◄──► Bambu P1S MQTT   │                             │                          │
+└──────────────────────────────┘                             └──────────────────────────┘
 ```
 
 ### Принцип
-- ESP32 — **єдине джерело виміру**, 1 BLE-слот ваги.
-- Android тримає в Room багато котушок як "паспорти", але **активна одна**.
-- Live-телеметрія з ESP32 (`SPOOL_DATA` char) → накладається на активну котушку в `SpoolRepositoryImpl`.
-- При зміні активної котушки в Android — змінюється лише прив'язка, ESP32 нічого не знає про різні котушки (поки що).
-- Команди з Android (`save_baseline`, `set_threshold` тощо) — через `CMD` char у форматі JSON.
-- Telegram/Bambu MQTT на ESP32 — **незалежні** від BLE; працюють паралельно.
-
-### Що зараз неузгоджено (буде виправлено в наступному завданні)
-
-| Розбіжність | Сторона з правильним значенням |
-|---|---|
-| Android чекає 5 spool слотів, ESP32 має 1 | **ESP32 правильна** — Android виправити на 1 слот |
-| `spoolCount` characteristic (UInt8) | **Видалити з обох сторін** |
-| ENV-дані: ESP32 пушить нулі, сенсора немає | Не пушити, Android терпить null (вже терпить) |
-| `baselineWeight` семантика: Android = tare порожньої котушки, ESP32 = snapshot брутто | **ESP32 правильна** — Android виправити поле/UI |
-| CMD-команди логуються, але не виконуються на ESP32 | MVP: підтримати `save_baseline` |
-| Android `MainActivity` не запитує runtime BLE-permissions | Фікс у наступному завданні |
-| ESP32 BLE chars не оновлюються з ScaleManager | Підключити в наступному завданні |
+- ESP32 — єдине джерело вимірів і **єдиний власник активної котушки, калібрування й конфігу**. Застосунок тримає список котушок («паспорти») і надсилає `new_spool` / `activate_spool` / `update_spool` / `archive_spool`.
+- Кожна команда має `seq` і отримує відповідь в `EVT`; асинхронні події (котушку зняли, поріг, друк, конфіг змінено) — теж в `EVT`.
+- Telegram і Bambu MQTT працюють на пристрої незалежно від BLE.
+- Деталі — [`02_ble_contract_v2.md`](02_ble_contract_v2.md).
