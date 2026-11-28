@@ -76,7 +76,7 @@ class BleGateway {
   static void workerEntry(void* arg);
   void workerRun();
   void handleCommand(uint16_t conn_handle, const char* json, std::size_t len);
-  void streamHistory(uint16_t conn_handle, uint32_t seq, uint32_t since);
+  void streamHistory(uint16_t conn_handle, uint32_t seq, uint32_t since, uint32_t limit);
   uint16_t mtuOf(uint16_t conn_handle);
   void respondOk(uint16_t conn_handle, uint32_t seq, const char* res_json);
   void respondErr(uint16_t conn_handle, uint32_t seq, const char* code, const char* msg);
@@ -124,7 +124,8 @@ class BleGateway {
   void* pairing_timer_ = nullptr;
   void* calib_timer_ = nullptr;
 
-  static constexpr std::size_t kInboundDepth = 3;
+  // The app sends several commands right after connecting (config, info, history, spool binding).
+  static constexpr std::size_t kInboundDepth = 8;
   QueueHandle_t inbound_ = nullptr;
   StaticQueue_t inbound_buf_{};
   uint8_t inbound_storage_[kInboundDepth * sizeof(Inbound)]{};

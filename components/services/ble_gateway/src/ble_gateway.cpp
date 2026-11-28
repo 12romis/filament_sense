@@ -576,9 +576,11 @@ struct HistoryBatch {
 
 }  // namespace
 
-void BleGateway::streamHistory(uint16_t conn, uint32_t seq, uint32_t since) {
+// limit: a page size, so a long first sync does not hold the command worker for minutes and the
+// app's other commands get answered between pages (contract v2 §4.4).
+void BleGateway::streamHistory(uint16_t conn, uint32_t seq, uint32_t since, uint32_t limit) {
   history_cancel_ = false;
-  const uint32_t total = d_.history->countSince(since);
+  const uint32_t total = std::min(limit, d_.history->countSince(since));
   char res[32];
   std::snprintf(res, sizeof(res), "{\"count\":%lu}", static_cast<unsigned long>(total));
   respondOk(conn, seq, res);
@@ -598,7 +600,7 @@ void BleGateway::streamHistory(uint16_t conn, uint32_t seq, uint32_t since) {
   uint32_t sent = 0;
   uint32_t cursor = since;
   bool done = false;
-  while (!done && !history_cancel_.load()) {
+  while (!done && !history_cancel_.load() && sent < total) {
     batch.n = 0;
     d_.history->forEach(
         cursor,
@@ -612,6 +614,8 @@ void BleGateway::streamHistory(uint16_t conn, uint32_t seq, uint32_t since) {
     done = batch.n < kHistoryBatch;
     cursor = batch.records[batch.n - 1].ts + 1;  // records are 1 per history period, ts are unique
 
+    // Only as many records as the page allows.
+    batch.n = std::min<std::size_t>(batch.n, total - sent);
     for (std::size_t i = 0; i < batch.n && !history_cancel_.load(); i += per_frame) {
       const std::size_t count = std::min(per_frame, batch.n - i);
       frame[0] = protocol::kHistoryFrameData;
@@ -763,8 +767,11 @@ void BleGateway::handleCommand(uint16_t conn, const char* json, std::size_t len)
   if (std::strcmp(name, "history_sync") == 0) {
     if (d_.history == nullptr || !d_.history->ready()) return respondErr(conn, seq, "internal", "history unavailable");
     double since = 0;
+    double limit = 0;
     num(root.ptr, "since", since);
-    return streamHistory(conn, seq, since > 0 ? static_cast<uint32_t>(since) : 0);
+    num(root.ptr, "limit", limit);
+    return streamHistory(conn, seq, since > 0 ? static_cast<uint32_t>(since) : 0,
+                         limit > 0 ? static_cast<uint32_t>(limit) : UINT32_MAX);
   }
   if (std::strcmp(name, "history_cancel") == 0) {
     history_cancel_ = false;  // nothing is running if we got here
