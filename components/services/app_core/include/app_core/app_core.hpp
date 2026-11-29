@@ -14,6 +14,7 @@
 #include "domain/alert_policy.hpp"
 #include "domain/config_model.hpp"
 #include "domain/heat_plan.hpp"
+#include "domain/power_policy.hpp"
 #include "domain/print_tracker.hpp"
 #include "domain/printer_monitor.hpp"
 #include "domain/recent_files.hpp"
@@ -119,9 +120,10 @@ class AppCore {
   static void onWifiLink(bool up, void* ctx);
   static void onBambuReport(const domain::BambuReport& report, void* ctx);
   static void onBambuLink(bool up, void* ctx);
+  static void onPowerReading(const domain::PowerReading& reading, void* ctx);
 
  private:
-  enum class EventType : uint8_t { kWeight, kEnv, kButton, kWifiLink, kBambuLink, kCommand };
+  enum class EventType : uint8_t { kWeight, kEnv, kButton, kWifiLink, kBambuLink, kCommand, kPower };
 
   struct Event {
     EventType type = EventType::kWeight;
@@ -131,6 +133,7 @@ class AppCore {
     bool flag = false;
     QueueHandle_t reply = nullptr;
     Command cmd{};
+    domain::PowerReading power{};
   };
 
   enum class PrinterCmdState : uint8_t { kIdle, kHeating, kWaitingReprint };
@@ -150,6 +153,9 @@ class AppCore {
   void handleCommand(const Command& cmd, QueueHandle_t reply, uint32_t now_ms);
   void tickPrinter(uint32_t now_ms);
   void tickPending(uint32_t now_ms);
+  void handlePower(const domain::PowerReading& reading, uint32_t now_ms);
+  void tickPower(uint32_t now_ms);
+  void reportPowerEvent(const domain::PowerEvent& event);
   void recordHistory(uint32_t now_ms);
 
   // Commands
@@ -206,6 +212,7 @@ class AppCore {
   domain::WeightAlerts weight_alerts_{};
   domain::HumidityAlerts humidity_alerts_{};
   domain::PrintTracker tracker_{};
+  domain::PowerPolicy power_{};
   domain::PrinterMonitor monitor_{};
   domain::RecentFiles files_{};
   bool printer_link_ = false;

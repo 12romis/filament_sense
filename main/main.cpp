@@ -14,6 +14,7 @@
 #include "app_core/app_core.hpp"
 #include "bambu_client/bambu_client.hpp"
 #include "ble_gateway/ble_gateway.hpp"
+#include "bluetti_client/bluetti_client.hpp"
 #include "config_store/config_store.hpp"
 #include "dev_console/dev_console.hpp"
 #include "domain/config_model.hpp"
@@ -39,6 +40,7 @@ fsense::services::BambuClient g_bambu;
 fsense::platform::WifiManager g_wifi;
 fsense::platform::TimeService g_time;
 fsense::services::BleGateway g_ble;
+fsense::services::BluettiClient g_bluetti;
 fsense::platform::HistoryLog g_history;
 
 // Button 1 long press opens the BLE pairing window; everything else belongs to app_core.
@@ -151,11 +153,14 @@ extern "C" void app_main(void) {
   ble_deps.wifi = &g_wifi;
   ble_deps.history = &g_history;
   ESP_ERROR_CHECK(g_ble.start(ble_deps, g_config.ble.name.data()));
+  // F8: idle until `power on` in the console (persistent settings come with B4).
+  ESP_ERROR_CHECK(g_bluetti.start(&fsense::services::AppCore::onPowerReading, &g_app));
 
   if (!fsense::domain::isComplete(g_config)) {
     ESP_LOGW(kTag, "Wi-Fi not configured: cfg set wifi.ssid <name>, cfg set wifi.pass <password>");
   }
   ESP_ERROR_CHECK(g_wifi.apply(g_config.wifi));
   ESP_ERROR_CHECK(g_bambu.apply(g_config.bambu));
+  g_console.setBluetti(&g_bluetti);
   ESP_ERROR_CHECK(g_console.start(g_store, g_sensors, g_app));
 }

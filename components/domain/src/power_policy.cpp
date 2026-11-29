@@ -40,17 +40,19 @@ std::optional<PowerEvent> PowerPolicy::onReading(const PowerReading& r, uint32_t
     outage_ = !grid;
     outage_started_ms_ = now_ms;
     outage_start_soc_ = r.soc;
+    full_sent_ = r.soc >= 100;  // already full before we started watching: nothing to announce
     return std::nullopt;
   }
   if (grid != grid_seen_) {
     grid_seen_ = grid;
     grid_change_ms_ = now_ms;
+    if (!grid) grid_lost_soc_ = r.soc;  // charge when the grid went, not when we announce it
   }
 
   if (!outage_ && !grid && now_ms - grid_change_ms_ >= config_.outage_delay_ms) {
     outage_ = true;
     outage_started_ms_ = grid_change_ms_;
-    outage_start_soc_ = r.soc;
+    outage_start_soc_ = grid_lost_soc_;
     warn_sent_ = r.soc <= config_.soc_warn;  // starting already low: report the crit level only
     crit_sent_ = false;
     ev.type = PowerEventType::kOutageStarted;

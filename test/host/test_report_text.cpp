@@ -100,3 +100,64 @@ TEST(ReportText, Alerts) {
   formatPrintUsage(buf, sizeof(buf), u);
   EXPECT_NE(std::string(buf).find("15.2 г за 60 хв"), std::string::npos);
 }
+
+namespace {
+std::string power(const PowerEvent& e, int32_t print_min = -1) {
+  char buf[256];
+  formatPowerEvent(buf, sizeof(buf), e, print_min);
+  return buf;
+}
+}  // namespace
+
+TEST(ReportText, OutageStartedWithPrintThatFits) {
+  PowerEvent e;
+  e.type = PowerEventType::kOutageStarted;
+  e.soc = 78;
+  e.out_w = 85;
+  e.runtime_min = 370;
+  EXPECT_EQ(power(e, 80),
+            "⚡❌ Світло зникло. Станція 78 %, навантаження 85 Вт — вистачить ≈ 6 год 10 хв\n"
+            "🖨️ Друк: лишилось 1 год 20 хв — заряду вистачить ✅");
+}
+
+TEST(ReportText, CritWarnsWhenPrintDoesNotFit) {
+  PowerEvent e;
+  e.type = PowerEventType::kSocCrit;
+  e.soc = 15;
+  e.runtime_min = 40;
+  EXPECT_EQ(power(e, 70), "🪫 Заряд станції 15 %! Вистачить ≈ 40 хв\n🖨️ Друк: лишилось 1 год 10 хв — заряду може не вистачити ⚠️");
+}
+
+TEST(ReportText, OutageEndedAndLinkMessages) {
+  PowerEvent e;
+  e.type = PowerEventType::kOutageEnded;
+  e.duration_s = 2 * 3600 + 14 * 60 + 30;
+  e.soc_used = 31;
+  e.soc = 64;
+  EXPECT_EQ(power(e), "⚡✅ Світло є. Відключення тривало 2 год 14 хв, витрачено 31 %. Станція 64 %");
+  e.type = PowerEventType::kLinkLost;
+  e.duration_s = 600;
+  EXPECT_EQ(power(e), "⚠️ Немає зв'язку зі станцією 10 хв");
+  e.type = PowerEventType::kFullyCharged;
+  EXPECT_EQ(power(e), "🔌 Станцію заряджено до 100 %");
+}
+
+TEST(ReportText, StatusPowerLine) {
+  StatusTextInput in;
+  PowerReading p;
+  p.soc = 61;
+  p.grid_v_x10 = 2110;
+  p.ac_in_w = 120;
+  p.ac_out_w = 85;
+  in.power = p;
+  char buf[512];
+  formatStatus(buf, sizeof(buf), in);
+  EXPECT_NE(std::string(buf).find("🔋 Станція 61 % · ⚡ заряджається 120 Вт · ↗ 85 Вт"), std::string::npos) << buf;
+  p.ac_in_w = 0;
+  p.grid_v_x10 = 17;
+  in.power = p;
+  in.power_on_battery = true;
+  in.power_runtime_min = 280;
+  formatStatus(buf, sizeof(buf), in);
+  EXPECT_NE(std::string(buf).find("🔋 Станція 61 % · від батареї · ↗ 85 Вт · ≈ 4 год 40 хв"), std::string::npos) << buf;
+}

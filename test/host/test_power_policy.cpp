@@ -48,7 +48,7 @@ TEST(PowerPolicy, OutageNeedsDelayThenEndsWithDurationAndUsage) {
   ASSERT_TRUE(ev.has_value());
   EXPECT_EQ(ev->type, PowerEventType::kOutageEnded);
   EXPECT_EQ(ev->duration_s, 3660U);  // from the drop to the return
-  EXPECT_EQ(ev->soc_used, 23);
+  EXPECT_EQ(ev->soc_used, 24);  // counted from 80 % when the grid went, not 79 % at the announcement
   EXPECT_FALSE(p.onBattery());
 }
 
@@ -136,4 +136,10 @@ TEST(PowerReading, GridAndCharging) {
   r.ac_out_w = 11;
   EXPECT_TRUE(r.gridPresent());
   EXPECT_TRUE(r.charging());
+}
+
+TEST(PowerPolicy, AlreadyFullAtStartIsNotAnnounced) {
+  PowerPolicy p;
+  EXPECT_FALSE(p.onReading(grid(100), 0).has_value());
+  EXPECT_FALSE(p.onReading(grid(100), 60000).has_value());
 }

@@ -8,6 +8,7 @@
 #include <optional>
 
 #include "domain/alert_policy.hpp"
+#include "domain/power_policy.hpp"
 #include "domain/print_tracker.hpp"
 #include "domain/printer_monitor.hpp"
 #include "domain/spool_ledger.hpp"
@@ -27,6 +28,10 @@ struct StatusTextInput {
   float temp_c = 0.0F;
   float humidity_pct = 0.0F;
   float pressure_hpa = 0.0F;
+  // Power station (F8): line shown only when a recent reading exists.
+  std::optional<PowerReading> power;
+  bool power_on_battery = false;
+  uint32_t power_runtime_min = 0;  // 0 = unknown / nothing drawn
 };
 
 std::size_t formatStatus(char* buf, std::size_t cap, const StatusTextInput& in);
@@ -39,5 +44,7 @@ std::size_t formatHumidityAlert(char* buf, std::size_t cap, HumidityLevel level,
 std::size_t formatSpoolFinished(char* buf, std::size_t cap, const char* spool_name);
 std::size_t formatSuspectNew(char* buf, std::size_t cap, float gross_g);
 std::size_t formatPrintUsage(char* buf, std::size_t cap, const PrintUsage& usage);
+// print_remaining_min < 0: not printing.
+std::size_t formatPowerEvent(char* buf, std::size_t cap, const PowerEvent& event, int32_t print_remaining_min);
 
 }  // namespace fsense::domain

@@ -56,6 +56,8 @@ esp_err_t DevConsole::start(platform::ConfigStore& store, SensorService& sensors
        "show|new|update|archive", &DevConsole::cmdSpool},
       {"printer", "status | files | heat_bed <C> | heat_nozzle <C> | cancel | reprint [file] [bed=<C>] | load [C] | unload",
        "status|files|heat_bed|heat_nozzle|cancel|reprint|load|unload", &DevConsole::cmdPrinter},
+      {"power", "BLUETTI station: status | on | off | read | forget | poll <s>", "status|on|off|read|forget|poll <s>",
+       &DevConsole::cmdPower},
       {"diag", "Heap, uptime, reset reason, task stacks", nullptr, &DevConsole::cmdDiag},
       {"reboot", "Restart the device", nullptr, &DevConsole::cmdReboot},
   };
@@ -316,6 +318,38 @@ int DevConsole::cmdCfg(void* ctx, int argc, char** argv) {
          c->printer.bed_step_s, c->printer.reprint_bed_c, c->printer.load_temp_c);
   printf("  cloud.enabled=%d uri=\"%s\"\n  ble.name=\"%s\"\n", c->cloud.enabled, c->cloud.uri.data(),
          c->ble.name.data());
+  return 0;
+}
+
+int DevConsole::cmdPower(void* ctx, int argc, char** argv) {
+  BluettiClient* b = static_cast<DevConsole*>(ctx)->bluetti_;
+  if (b == nullptr) return 1;
+  const char* sub = argc > 1 ? argv[1] : "status";
+  if (std::strcmp(sub, "on") == 0) {
+    b->setEnabled(true);
+  } else if (std::strcmp(sub, "off") == 0) {
+    b->setEnabled(false);
+  } else if (std::strcmp(sub, "read") == 0) {
+    b->pollNow();
+  } else if (std::strcmp(sub, "forget") == 0) {
+    b->forgetStation();
+  } else if (std::strcmp(sub, "poll") == 0 && argc > 2) {
+    b->setPollSeconds(static_cast<uint32_t>(std::strtoul(argv[2], nullptr, 10)));
+  } else if (std::strcmp(sub, "status") != 0) {
+    printf("usage: power status|on|off|read|forget|poll <s>\n");
+    return 1;
+  }
+  const BluettiClient::Status s = b->status();
+  printf("enabled=%d station=%s polls=%" PRIu32 " failures=%" PRIu32 " last_error=%s\n", s.enabled,
+         s.found ? s.name : "-", s.polls, s.failures, s.last_error[0] != '\0' ? s.last_error : "-");
+  if (s.has_reading) {
+    const auto& r = s.last;
+    printf("soc=%u%% in ac=%uW dc=%uW out ac=%uW dc=%uW grid=%u.%uV time=%u.%uh ac_on=%d dc_on=%d "
+           "(%" PRIu32 " s ago, poll took %" PRIu32 " ms)\n",
+           r.soc, r.ac_in_w, r.dc_in_w, r.ac_out_w, r.dc_out_w, r.grid_v_x10 / 10, r.grid_v_x10 % 10,
+           r.time_left_x10h / 10, r.time_left_x10h % 10, r.ac_on, r.dc_on,
+           static_cast<uint32_t>((esp_timer_get_time() / 1000 - s.last_ok_ms) / 1000), s.last_duration_ms);
+  }
   return 0;
 }
 

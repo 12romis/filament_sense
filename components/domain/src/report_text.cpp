@@ -31,6 +31,24 @@ class Writer {
 
 double d(float v) { return static_cast<double>(v); }
 
+// "2 год 14 хв" / "40 хв"
+void addDuration(Writer& w, uint32_t minutes) {
+  if (minutes >= 60) {
+    w.add("%lu год %lu хв", static_cast<unsigned long>(minutes / 60), static_cast<unsigned long>(minutes % 60));
+  } else {
+    w.add("%lu хв", static_cast<unsigned long>(minutes));
+  }
+}
+
+void addPrintVsBattery(Writer& w, int32_t print_remaining_min, uint32_t runtime_min) {
+  if (print_remaining_min < 0) return;
+  w.add("\n🖨️ Друк: лишилось ");
+  addDuration(w, static_cast<uint32_t>(print_remaining_min));
+  if (runtime_min == 0) return;
+  w.add(static_cast<uint32_t>(print_remaining_min) <= runtime_min ? " — заряду вистачить ✅"
+                                                                   : " — заряду може не вистачити ⚠️");
+}
+
 }  // namespace
 
 std::size_t formatStatus(char* buf, std::size_t cap, const StatusTextInput& in) {
@@ -70,6 +88,62 @@ std::size_t formatStatus(char* buf, std::size_t cap, const StatusTextInput& in) 
   }
   if (in.env_valid) {
     w.add("\n🌡️ %.1f °C · 💧 %.0f %% · %.0f гПа", d(in.temp_c), d(in.humidity_pct), d(in.pressure_hpa));
+  }
+  if (in.power.has_value()) {
+    const PowerReading& p = *in.power;
+    w.add("\n🔋 Станція %u %%", p.soc);
+    if (in.power_on_battery) {
+      w.add(" · від батареї");
+    } else if (p.charging()) {
+      w.add(" · ⚡ заряджається %u Вт", static_cast<unsigned>(p.ac_in_w + p.dc_in_w));
+    } else {
+      w.add(" · ⚡ мережа");
+    }
+    if (p.outW() > 0) w.add(" · ↗ %u Вт", static_cast<unsigned>(p.outW()));
+    if (in.power_on_battery && in.power_runtime_min > 0) {
+      w.add(" · ≈ ");
+      addDuration(w, in.power_runtime_min);
+    }
+  }
+  return w.len();
+}
+
+std::size_t formatPowerEvent(char* buf, std::size_t cap, const PowerEvent& e, int32_t print_remaining_min) {
+  Writer w(buf, cap);
+  switch (e.type) {
+    case PowerEventType::kOutageStarted:
+      w.add("⚡❌ Світло зникло. Станція %u %%, навантаження %u Вт", e.soc, static_cast<unsigned>(e.out_w));
+      if (e.runtime_min > 0) {
+        w.add(" — вистачить ≈ ");
+        addDuration(w, e.runtime_min);
+      }
+      addPrintVsBattery(w, print_remaining_min, e.runtime_min);
+      break;
+    case PowerEventType::kOutageEnded:
+      w.add("⚡✅ Світло є. Відключення тривало ");
+      addDuration(w, e.duration_s / 60U);
+      w.add(", витрачено %u %%. Станція %u %%", e.soc_used, e.soc);
+      break;
+    case PowerEventType::kSocWarn:
+    case PowerEventType::kSocCrit:
+      w.add(e.type == PowerEventType::kSocCrit ? "🪫 Заряд станції %u %%!" : "🔋 Заряд станції %u %% від батареї",
+            e.soc);
+      if (e.runtime_min > 0) {
+        w.add(" Вистачить ≈ ");
+        addDuration(w, e.runtime_min);
+      }
+      addPrintVsBattery(w, print_remaining_min, e.runtime_min);
+      break;
+    case PowerEventType::kFullyCharged:
+      w.add("🔌 Станцію заряджено до 100 %%");
+      break;
+    case PowerEventType::kLinkLost:
+      w.add("⚠️ Немає зв'язку зі станцією ");
+      addDuration(w, e.duration_s / 60U);
+      break;
+    case PowerEventType::kLinkRestored:
+      w.add("✅ Зв'язок зі станцією відновлено, заряд %u %%", e.soc);
+      break;
   }
   return w.len();
 }

@@ -42,7 +42,8 @@ components/
                               крипто через PSA (mbedTLS 4 в IDF / TF-PSA-Crypto на хості)
   platform/                   config_store (NVS + міграція з Arduino), wifi_manager, time_service,
                               history_log (адаптер розділу history)
-  services/                   sensor_service, app_core, notifier, bambu_client, ble_gateway, dev_console
+  services/                   sensor_service, app_core, notifier, bambu_client, ble_gateway, bluetti_client,
+                              dev_console
 test/host/                    GoogleTest для чистих компонентів
 tools/ble_cli.py              тестер BLE-протоколу (bleak)
 ```
@@ -55,6 +56,7 @@ tools/ble_cli.py              тестер BLE-протоколу (bleak)
 | `app_core` (prio 5) | **єдиний власник стану** (ADR 0004): котушка, алерти, принтер, конфіг, команди |
 | `notifier` (prio 3) | Telegram: черга, TLS, повтори |
 | `ble_cmd` (prio 4) | розбирає CMD з BLE, викликає `app_core.call()` |
+| `bluetti` (prio 3) | опитування станції BLUETTI як BLE central: підключився → handshake → регістри → відключився |
 | NimBLE host, esp-mqtt, esp_timer | системні таски IDF; колбеки лише копіюють дані в черги |
 
 Інші таски ніколи не змінюють доменний стан напряму — тільки події/команди в `app_core`.
@@ -97,7 +99,7 @@ tools/ble_cli.py              тестер BLE-протоколу (bleak)
 Розділ NVS **має лишатися на 0x9000 розміром 0x5000** — як в Arduino-збірці, інакше старі дані зітруться й міграція не спрацює. Після міграції (`fs_meta:migrated=1`) старий namespace `filamentsense` стирається (`ConfigStore::purgeLegacy`).
 
 ## Консоль (USB Serial/JTAG, `fs> `)
-`weight`, `env`, `status`, `report`, `calib show|zero|known <г>`, `spool show|new <номінал> [core=<г>] [назва]|update …|archive`, `printer status|files|heat_bed|heat_nozzle|cancel|reprint [файл] [bed=<C>]|load [C]|unload`, `cfg show|migration|keys|set`, `diag`, `reboot`.
+`weight`, `env`, `status`, `report`, `calib show|zero|known <г>`, `spool show|new <номінал> [core=<г>] [назва]|update …|archive`, `printer status|files|heat_bed|heat_nozzle|cancel|reprint [файл] [bed=<C>]|load [C]|unload`, `cfg show|migration|keys|set`, `power status|on|off|read|forget|poll <с>` (станція BLUETTI), `diag`, `reboot`.
 
 ---
 

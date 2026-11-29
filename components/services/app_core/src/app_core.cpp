@@ -111,6 +111,7 @@ void AppCore::run() {
     }
     const uint32_t now = nowMs();
     tickPending(now);
+    tickPower(now);
     tickPrinter(now);
     recordHistory(now);
     publishState(now, false);
@@ -172,6 +173,13 @@ void AppCore::onWifiLink(bool up, void* ctx) {
   static_cast<AppCore*>(ctx)->post(ev);
 }
 
+void AppCore::onPowerReading(const domain::PowerReading& reading, void* ctx) {
+  Event ev;
+  ev.type = EventType::kPower;
+  ev.power = reading;
+  static_cast<AppCore*>(ctx)->post(ev);
+}
+
 void AppCore::onBambuLink(bool up, void* ctx) {
   Event ev;
   ev.type = EventType::kBambuLink;
@@ -222,7 +230,35 @@ void AppCore::handleEvent(const Event& ev) {
     case EventType::kCommand:
       handleCommand(ev.cmd, ev.reply, now);
       break;
+    case EventType::kPower:
+      handlePower(ev.power, now);
+      break;
   }
+}
+
+// ---------------------------------------------------------------------------- power station (F8)
+
+void AppCore::handlePower(const domain::PowerReading& r, uint32_t now_ms) {
+  if (const auto event = power_.onReading(r, now_ms); event.has_value()) reportPowerEvent(*event);
+}
+
+void AppCore::tickPower(uint32_t now_ms) {
+  if (const auto event = power_.onTick(now_ms); event.has_value()) reportPowerEvent(*event);
+}
+
+void AppCore::reportPowerEvent(const domain::PowerEvent& e) {
+  const domain::PrinterTelemetry& t = monitor_.telemetry();
+  const int32_t print_left = monitor_.printActive() && t.valid ? t.mc_remaining_min : -1;
+  char header[256];
+  domain::formatPowerEvent(header, sizeof(header), e, print_left);
+  ESP_LOGI(kTag, "%s", header);
+  notify(header);
+  static const char* const kTypes[] = {"outage_started", "outage_ended", "soc_warn", "soc_crit",
+                                       "fully_charged",  "link_lost",    "link_restored"};
+  emit("{\"evt\":\"power\",\"type\":\"%s\",\"soc\":%u,\"out_w\":%u,\"runtime_min\":%lu,\"duration_s\":%lu,"
+       "\"soc_used\":%u}",
+       kTypes[static_cast<int>(e.type)], e.soc, static_cast<unsigned>(e.out_w),
+       static_cast<unsigned long>(e.runtime_min), static_cast<unsigned long>(e.duration_s), e.soc_used);
 }
 
 void AppCore::handleStableWeight(float gross_g, uint32_t now_ms) {
@@ -466,6 +502,11 @@ std::size_t AppCore::formatStatusText(char* buf, std::size_t cap) const {
   in.temp_c = s.temp_c;
   in.humidity_pct = s.humidity_pct;
   in.pressure_hpa = s.pressure_hpa;
+  if (power_.hasReading()) {
+    in.power = power_.last();
+    in.power_on_battery = power_.onBattery();
+    in.power_runtime_min = power_.runtimeMinutes();
+  }
   return domain::formatStatus(buf, cap, in);
 }
 

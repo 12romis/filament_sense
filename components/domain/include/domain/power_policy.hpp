@@ -81,6 +81,7 @@ class PowerPolicy {
   bool grid_seen_ = true;
   uint32_t outage_started_ms_ = 0;
   uint8_t outage_start_soc_ = 0;
+  uint8_t grid_lost_soc_ = 0;
   bool warn_sent_ = false;
   bool crit_sent_ = false;
   bool full_sent_ = false;

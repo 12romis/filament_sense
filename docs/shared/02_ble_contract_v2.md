@@ -180,6 +180,7 @@
 | `threshold` | `level` (`warn`\|`crit`), `remaining` | перетин порогу залишку |
 | `humidity` | `level` (`warn`\|`crit`\|`ok`), `h` | перетин порогу вологості |
 | `print` | `type` (`started`\|`finished`\|`stopped`\|`failed`\|`paused`), `file`, `reason`? | подія друку |
+| `power` | `type` (`outage_started`\|`outage_ended`\|`soc_warn`\|`soc_crit`\|`fully_charged`\|`link_lost`\|`link_restored`), `soc`, `out_w`, `runtime_min`, `duration_s`, `soc_used` | зарядна станція BLUETTI (F8): відключення світла, рівні заряду, зв'язок; ті самі події йдуть у Telegram |
 | `config_changed` | `keys` | конфіг змінено (зокрема з консолі) |
 | `calib_raw` | `raw`, `g`, `stable` | під час `calib_stream` |
 | `history_done` | `count` | завершено `history_sync` (дублює end-кадр) |
