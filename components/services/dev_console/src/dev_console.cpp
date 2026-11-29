@@ -56,7 +56,8 @@ esp_err_t DevConsole::start(platform::ConfigStore& store, SensorService& sensors
        "show|new|update|archive", &DevConsole::cmdSpool},
       {"printer", "status | files | heat_bed <C> | heat_nozzle <C> | cancel | reprint [file] [bed=<C>] | load [C] | unload",
        "status|files|heat_bed|heat_nozzle|cancel|reprint|load|unload", &DevConsole::cmdPrinter},
-      {"power", "BLUETTI station: status | on | off | read | forget | poll <s>", "status|on|off|read|forget|poll <s>",
+      {"power", "BLUETTI station: status | on | off | read | forget | poll <s> (on/off/poll until reboot; "
+                "persistent: cfg set bluetti.enabled|bluetti.poll_s)", "status|on|off|read|forget|poll <s>",
        &DevConsole::cmdPower},
       {"diag", "Heap, uptime, reset reason, task stacks", nullptr, &DevConsole::cmdDiag},
       {"reboot", "Restart the device", nullptr, &DevConsole::cmdReboot},
@@ -316,6 +317,10 @@ int DevConsole::cmdCfg(void* ctx, int argc, char** argv) {
          static_cast<double>(c->scale.net_tolerance_pct));
   printf("  printer bed_step=%d C/%d s reprint_bed=%d C load_temp=%d C\n", c->printer.bed_step_c,
          c->printer.bed_step_s, c->printer.reprint_bed_c, c->printer.load_temp_c);
+  printf("  bluetti.enabled=%d poll=%u s\n  power capacity=%u Wh warn=%u %% crit=%u %% outage_delay=%u s "
+         "pause_print=%u %%\n",
+         c->bluetti.enabled, c->bluetti.poll_s, c->power.capacity_wh, c->power.soc_warn, c->power.soc_crit,
+         c->power.outage_delay_s, c->power.pause_print_soc);
   printf("  cloud.enabled=%d uri=\"%s\"\n  ble.name=\"%s\"\n", c->cloud.enabled, c->cloud.uri.data(),
          c->ble.name.data());
   return 0;

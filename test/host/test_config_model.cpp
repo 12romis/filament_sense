@@ -94,3 +94,27 @@ TEST(FixedString, AssignRespectsCapacity) {
   EXPECT_STREQ(s.data(), "abc");
   EXPECT_FALSE(assignStr(s, nullptr));
 }
+
+TEST(ConfigModel, PowerAndBluettiValidation) {
+  DeviceConfig c = defaultConfig();
+  EXPECT_EQ(validate(c), nullptr);
+  EXPECT_FALSE(c.bluetti.enabled);
+  c.power.soc_crit = c.power.soc_warn;
+  EXPECT_NE(validate(c), nullptr);
+  c = defaultConfig();
+  c.bluetti.poll_s = 5;
+  EXPECT_NE(validate(c), nullptr);
+  c = defaultConfig();
+  c.power.pause_print_soc = 60;
+  EXPECT_NE(validate(c), nullptr);
+}
+
+TEST(ConfigModel, PowerAndBluettiChangesAreSeparateSubsystems) {
+  const DeviceConfig a = defaultConfig();
+  DeviceConfig b = a;
+  b.bluetti.enabled = true;
+  EXPECT_EQ(changedSubsystems(a, b), kSubBluetti);
+  b = a;
+  b.power.soc_warn = 40;
+  EXPECT_EQ(changedSubsystems(a, b), kSubPower);
+}

@@ -86,6 +86,7 @@ esp_err_t BluettiClient::start(ReadingCallback on_reading, void* ctx) {
   if (!bluetti::crypto::init()) return ESP_FAIL;
   task_ = xTaskCreateStatic(&BluettiClient::taskEntry, "bluetti", kStackBytes, this, kPriority, task_stack_,
                             &task_buf_);
+  if (enabled_.load()) command(Cmd::kPoll);  // enabled from the stored config before we started
   return task_ != nullptr ? ESP_OK : ESP_FAIL;
 }
 
@@ -96,7 +97,11 @@ void BluettiClient::command(Cmd c) {
   post(e);
 }
 
-void BluettiClient::setEnabled(bool on) { command(on ? Cmd::kEnable : Cmd::kDisable); }
+// Safe before start(): app_core applies the stored config before the task (and NimBLE) runs.
+void BluettiClient::setEnabled(bool on) {
+  enabled_ = on;
+  command(on ? Cmd::kEnable : Cmd::kDisable);
+}
 void BluettiClient::setPollSeconds(uint32_t seconds) { poll_ms_ = (seconds < 20 ? 20 : seconds) * 1000U; }
 void BluettiClient::pollNow() { command(Cmd::kPoll); }
 void BluettiClient::forgetStation() { command(Cmd::kForget); }
@@ -239,7 +244,7 @@ int BluettiClient::onMtu(uint16_t conn, const void* error, uint16_t mtu) {
 void BluettiClient::taskEntry(void* arg) { static_cast<BluettiClient*>(arg)->run(); }
 
 void BluettiClient::run() {
-  ESP_LOGI(kTag, "ready (disabled until enabled)");
+  ESP_LOGI(kTag, "ready, %s", enabled_.load() ? "polling" : "disabled");
   for (;;) {
     const TickType_t wait = enabled_.load() ? pdMS_TO_TICKS(poll_ms_.load()) : portMAX_DELAY;
     bool do_poll = false;

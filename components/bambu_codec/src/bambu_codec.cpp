@@ -121,6 +121,14 @@ std::size_t buildPushall(char* buf, std::size_t cap) {
   return print(root.ptr, buf, cap);
 }
 
+std::size_t buildPausePrint(char* buf, std::size_t cap) {
+  JsonPtr root(cJSON_CreateObject());
+  cJSON* p = cJSON_AddObjectToObject(root.ptr, "print");
+  cJSON_AddStringToObject(p, "sequence_id", "0");
+  cJSON_AddStringToObject(p, "command", "pause");
+  return print(root.ptr, buf, cap);
+}
+
 std::size_t buildProjectFile(char* buf, std::size_t cap, const char* gcode_file, const char* learned_param,
                              const char* url_override) {
   if (gcode_file == nullptr || gcode_file[0] == '\0') return 0;

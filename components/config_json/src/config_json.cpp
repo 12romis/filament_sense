@@ -91,6 +91,16 @@ std::size_t encode(const domain::DeviceConfig& c, char* buf, std::size_t cap) {
   cJSON* ble = cJSON_AddObjectToObject(root.ptr, "ble");
   cJSON_AddStringToObject(ble, "name", c.ble.name.data());
 
+  cJSON* bluetti = cJSON_AddObjectToObject(root.ptr, "bluetti");
+  cJSON_AddBoolToObject(bluetti, "enabled", c.bluetti.enabled);
+  cJSON_AddNumberToObject(bluetti, "poll_s", c.bluetti.poll_s);
+  cJSON* power = cJSON_AddObjectToObject(root.ptr, "power");
+  cJSON_AddNumberToObject(power, "capacity_wh", c.power.capacity_wh);
+  cJSON_AddNumberToObject(power, "soc_warn", c.power.soc_warn);
+  cJSON_AddNumberToObject(power, "soc_crit", c.power.soc_crit);
+  cJSON_AddNumberToObject(power, "outage_delay_s", c.power.outage_delay_s);
+  cJSON_AddNumberToObject(power, "pause_print_soc", c.power.pause_print_soc);
+
   if (cap == 0 || !cJSON_PrintPreallocated(root.ptr, buf, static_cast<int>(cap), false)) {
     if (cap > 0) buf[0] = '\0';
     return 0;

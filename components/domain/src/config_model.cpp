@@ -31,6 +31,15 @@ bool sameScale(const ScaleSection& a, const ScaleSection& b) {
          a.core_min_g == b.core_min_g && a.core_max_g == b.core_max_g &&
          a.net_tolerance_pct == b.net_tolerance_pct;
 }
+bool sameBluetti(const BluettiSection& a, const BluettiSection& b) {
+  return a.enabled == b.enabled && a.poll_s == b.poll_s;
+}
+
+bool samePower(const PowerSection& a, const PowerSection& b) {
+  return a.capacity_wh == b.capacity_wh && a.soc_warn == b.soc_warn && a.soc_crit == b.soc_crit &&
+         a.outage_delay_s == b.outage_delay_s && a.pause_print_soc == b.pause_print_soc;
+}
+
 bool samePrinter(const PrinterSection& a, const PrinterSection& b) {
   return a.bed_step_c == b.bed_step_c && a.bed_step_s == b.bed_step_s &&
          a.reprint_bed_c == b.reprint_bed_c && a.load_temp_c == b.load_temp_c;
@@ -69,6 +78,16 @@ const char* validate(const DeviceConfig& c) {
   if (!inRange(p.reprint_bed_c, 0, 110)) return "printer.reprint_bed_c must be 0..110";
   if (!inRange(p.load_temp_c, 150, 300)) return "printer.load_temp_c must be 150..300";
 
+  if (!inRange(static_cast<int>(c.bluetti.poll_s), 20, 3600)) return "bluetti.poll_s must be 20..3600";
+  const PowerSection& w = c.power;
+  if (!inRange(static_cast<int>(w.capacity_wh), 100, 10000)) return "power.capacity_wh must be 100..10000";
+  if (!inRange(static_cast<int>(w.soc_warn), 5, 90)) return "power.soc_warn must be 5..90";
+  if (!inRange(static_cast<int>(w.soc_crit), 1, 89) || w.soc_crit >= w.soc_warn) {
+    return "power.soc_crit must be 1..89 and below power.soc_warn";
+  }
+  if (!inRange(static_cast<int>(w.outage_delay_s), 10, 600)) return "power.outage_delay_s must be 10..600";
+  if (w.pause_print_soc > 50) return "power.pause_print_soc must be 0..50";
+
   if (strEmpty(c.tz)) return "tz must not be empty";
   if (strEmpty(c.ble.name)) return "ble.name must not be empty";
   if (c.telegram.enabled && (strEmpty(c.telegram.token) || strEmpty(c.telegram.chat))) {
@@ -95,6 +114,8 @@ uint32_t changedSubsystems(const DeviceConfig& before, const DeviceConfig& after
   if (!sameAlerts(before.alerts, after.alerts)) mask |= kSubAlerts;
   if (!sameScale(before.scale, after.scale)) mask |= kSubScale;
   if (!samePrinter(before.printer, after.printer)) mask |= kSubPrinter;
+  if (!sameBluetti(before.bluetti, after.bluetti)) mask |= kSubBluetti;
+  if (!samePower(before.power, after.power)) mask |= kSubPower;
   return mask;
 }
 

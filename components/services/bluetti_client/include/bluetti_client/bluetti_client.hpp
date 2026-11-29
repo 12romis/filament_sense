@@ -37,6 +37,7 @@ class BluettiClient {
     char last_error[48] = {};
   };
 
+  // Start after BleGateway::start(): the task calls NimBLE (nimble_port_init must have run).
   esp_err_t start(ReadingCallback on_reading, void* ctx);
 
   void setEnabled(bool on);

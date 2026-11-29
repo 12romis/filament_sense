@@ -35,6 +35,8 @@ inline constexpr uint16_t kPairingWindow   = 1U << 10;
 inline constexpr uint16_t kConfigIncomplete= 1U << 11;
 inline constexpr uint16_t kSpoolPlausible  = 1U << 12;
 inline constexpr uint16_t kCloudLink       = 1U << 13;
+inline constexpr uint16_t kPowerOnBattery  = 1U << 14;  // F8: outage, station on battery
+inline constexpr uint16_t kPowerLink       = 1U << 15;  // F8: fresh station data (see POWER)
 }  // namespace state_flags
 
 inline constexpr int16_t kTempUnknown = INT16_MIN;

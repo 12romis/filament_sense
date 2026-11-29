@@ -13,6 +13,7 @@
 #include <cstdint>
 
 #include "app_core/app_core.hpp"
+#include "protocol/power_codec.hpp"
 #include "esp_err.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
@@ -45,6 +46,7 @@ class BleGateway {
   // AppCore::Sinks (ctx = BleGateway*); app_core task context.
   static void onState(const protocol::StateBytes& state, void* ctx);
   static void onPrinter(const char* json, void* ctx);
+  static void onPower(const protocol::PowerBytes& power, void* ctx);
   static void onEvent(const char* json, void* ctx);
 
   // NimBLE C callbacks; public only so the translation unit's trampolines can reach them.
@@ -62,6 +64,7 @@ class BleGateway {
     bool encrypted = false;
     bool sub_state = false;
     bool sub_printer = false;
+    bool sub_power = false;
     bool sub_evt = false;
     bool sub_history = false;
     uint16_t mtu = 23;
@@ -73,12 +76,13 @@ class BleGateway {
     char data[kMaxCmd + 1];
   };
 
-  enum class Target : uint8_t { kState, kPrinter, kEvt };
+  enum class Target : uint8_t { kState, kPrinter, kEvt, kPower };
 
   static void workerEntry(void* arg);
   void workerRun();
   void handleCommand(uint16_t conn_handle, const char* json, std::size_t len);
-  void streamHistory(uint16_t conn_handle, uint32_t seq, uint32_t since, uint32_t limit);
+  // power: power-station records (kind "power") instead of weight/environment ones.
+  void streamHistory(uint16_t conn_handle, uint32_t seq, uint32_t since, uint32_t limit, bool power);
   uint16_t mtuOf(uint16_t conn_handle);
   void respondOk(uint16_t conn_handle, uint32_t seq, const char* res_json);
   void respondErr(uint16_t conn_handle, uint32_t seq, const char* code, const char* msg);
@@ -89,6 +93,7 @@ class BleGateway {
   void broadcast(Target target, const void* data, std::size_t len, bool may_wait);
   void sendStateTo(uint16_t conn_handle, bool may_wait);
   void sendPrinterTo(uint16_t conn_handle, bool may_wait);
+  void sendPowerTo(uint16_t conn_handle, bool may_wait);
   void withPairingFlag(protocol::StateBytes& bytes) const;
 
   void startAdvertising(bool fast);
@@ -106,6 +111,7 @@ class BleGateway {
   uint8_t own_addr_type_ = 0;
   uint16_t state_handle_ = 0;
   uint16_t printer_handle_ = 0;
+  uint16_t power_handle_ = 0;
   uint16_t cmd_handle_ = 0;
   uint16_t evt_handle_ = 0;
   uint16_t history_handle_ = 0;

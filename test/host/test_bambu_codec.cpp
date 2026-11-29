@@ -96,6 +96,8 @@ TEST(BambuCodec, SimpleCommands) {
   EXPECT_EQ(field(buf, "print", "command"), "\"gcode_line\"");
   bambu::buildPushall(buf, sizeof(buf));
   EXPECT_EQ(field(buf, "pushing", "command"), "\"pushall\"");
+  bambu::buildPausePrint(buf, sizeof(buf));
+  EXPECT_EQ(field(buf, "print", "command"), "\"pause\"");
   bambu::buildLoadFilament(buf, sizeof(buf), 230, 220);
   EXPECT_EQ(field(buf, "print", "target"), "254");
   EXPECT_EQ(field(buf, "print", "ams_id"), "255");

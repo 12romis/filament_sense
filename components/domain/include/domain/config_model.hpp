@@ -62,8 +62,23 @@ struct BleSection {
   FixedStr<21> name{};
 };
 
+// Power station (F8): BLUETTI over BLE, found by name.
+struct BluettiSection {
+  bool enabled = false;
+  uint16_t poll_s = 60;
+};
+
+struct PowerSection {
+  uint16_t capacity_wh = 512;     // AC50P
+  uint16_t soc_warn = 30;         // % on battery
+  uint16_t soc_crit = 15;
+  uint16_t outage_delay_s = 60;   // grid gone this long = outage
+  uint16_t pause_print_soc = 0;   // pause a print on battery at this %, 0 = never
+};
+
 struct DeviceConfig {
-  static constexpr uint8_t kSchemaVersion = 1;
+  // v2 (F8) appended bluetti and power; config_store migrates a v1 blob.
+  static constexpr uint8_t kSchemaVersion = 2;
 
   WifiSection wifi;
   FixedStr<48> tz{};
@@ -74,6 +89,8 @@ struct DeviceConfig {
   PrinterSection printer;
   CloudSection cloud;
   BleSection ble;
+  BluettiSection bluetti;
+  PowerSection power;
 };
 
 static_assert(std::is_trivially_copyable_v<DeviceConfig>, "persisted as an NVS blob");
@@ -96,6 +113,8 @@ enum Subsystem : uint32_t {
   kSubAlerts = 1U << 6,
   kSubScale = 1U << 7,
   kSubPrinter = 1U << 8,
+  kSubBluetti = 1U << 9,
+  kSubPower = 1U << 10,
 };
 
 // Bitmask of Subsystem values whose settings differ; used to restart only what changed.

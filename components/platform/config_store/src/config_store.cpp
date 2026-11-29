@@ -32,6 +32,19 @@ constexpr const char* kKeyFilesUrls = "urls";
 // putLong an i32, putLong64 an i64, putInt an i32, putBool a u8.
 constexpr const char* kLegacyNs = "filamentsense";
 
+// Schema v1 (before F8): the same sections without bluetti/power. Read once and migrated.
+struct DeviceConfigV1 {
+  domain::WifiSection wifi;
+  domain::FixedStr<48> tz{};
+  domain::TelegramSection telegram;
+  domain::BambuSection bambu;
+  domain::AlertsSection alerts;
+  domain::ScaleSection scale;
+  domain::PrinterSection printer;
+  domain::CloudSection cloud;
+  domain::BleSection ble;
+};
+
 // Explicit on-flash layout: independent of std::optional's representation.
 struct PersistedSpool {
   uint8_t version = 1;
@@ -117,8 +130,28 @@ esp_err_t ConfigStore::loadConfig(domain::DeviceConfig& out) const {
     return ESP_ERR_NOT_FOUND;
   }
   uint8_t version = 0;
-  if (nvs_get_u8(h.get(), kKeyConfigVer, &version) != ESP_OK ||
-      version != domain::DeviceConfig::kSchemaVersion) {
+  if (nvs_get_u8(h.get(), kKeyConfigVer, &version) != ESP_OK) return ESP_ERR_NOT_FOUND;
+  if (version == 1) {
+    // Keep Wi-Fi, Telegram, printer etc.; the new sections start at their defaults.
+    auto v1 = std::make_unique<DeviceConfigV1>();
+    if (getBlob(h.get(), kKeyConfig, *v1) != ESP_OK) return ESP_ERR_NOT_FOUND;
+    auto migrated = std::make_unique<domain::DeviceConfig>(domain::defaultConfig());
+    migrated->wifi = v1->wifi;
+    migrated->tz = v1->tz;
+    migrated->telegram = v1->telegram;
+    migrated->bambu = v1->bambu;
+    migrated->alerts = v1->alerts;
+    migrated->scale = v1->scale;
+    migrated->printer = v1->printer;
+    migrated->cloud = v1->cloud;
+    migrated->ble = v1->ble;
+    if (domain::validate(*migrated) != nullptr) return ESP_ERR_INVALID_STATE;
+    out = *migrated;
+    const esp_err_t err = saveConfig(out);
+    ESP_LOGI(kTag, "config migrated v1 -> v%u (%s)", domain::DeviceConfig::kSchemaVersion, esp_err_to_name(err));
+    return ESP_OK;
+  }
+  if (version != domain::DeviceConfig::kSchemaVersion) {
     ESP_LOGW(kTag, "config schema v%u unsupported, using defaults", version);
     return ESP_ERR_NOT_FOUND;
   }

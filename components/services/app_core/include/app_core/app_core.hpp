@@ -15,6 +15,7 @@
 #include "domain/config_model.hpp"
 #include "domain/heat_plan.hpp"
 #include "domain/power_policy.hpp"
+#include "bluetti_client/bluetti_client.hpp"
 #include "domain/print_tracker.hpp"
 #include "domain/printer_monitor.hpp"
 #include "domain/recent_files.hpp"
@@ -24,6 +25,7 @@
 #include "freertos/queue.h"
 #include "freertos/task.h"
 #include "notifier/notifier.hpp"
+#include "protocol/power_codec.hpp"
 #include "protocol/state_codec.hpp"
 #include "sensor_service/sensor_service.hpp"
 #include "time_service/time_service.hpp"
@@ -54,6 +56,7 @@ enum class CommandType : uint8_t {
   kCalibZero,
   kCalibKnown,    // grams
   kFactoryReset,  // text = config|spool|calib|history|all
+  kBluettiStatus, // F8; int_arg = 1: forget the station and search again
 };
 
 // Flat command (contract v2 §4); unused fields stay default.
@@ -87,6 +90,7 @@ class AppCore {
     platform::ConfigStore* store = nullptr;
     SensorService* sensors = nullptr;
     Notifier* notifier = nullptr;
+    BluettiClient* bluetti = nullptr;  // optional (F8)
     BambuClient* bambu = nullptr;
     platform::WifiManager* wifi = nullptr;
     platform::TimeService* time = nullptr;
@@ -98,6 +102,7 @@ class AppCore {
     void (*on_state)(const protocol::StateBytes& state, void* ctx) = nullptr;  // <= 2 Hz, >= every 60 s
     void (*on_printer)(const char* json, void* ctx) = nullptr;                 // <= every 2 s
     void (*on_event)(const char* json, void* ctx) = nullptr;                   // contract v2 §5.3
+    void (*on_power)(const protocol::PowerBytes& power, void* ctx) = nullptr;  // F8: new reading, >= every 60 s
     void* ctx = nullptr;
   };
 
@@ -107,6 +112,7 @@ class AppCore {
   // Latest published snapshots, safe from any task.
   protocol::StateBytes latestState() const;
   std::size_t latestPrinter(char* buf, std::size_t cap) const;
+  protocol::PowerBytes latestPower() const;
   uint16_t historyPeriodSeconds() const { return history_period_s_.load(); }
 
   // Synchronous call from another task. reply: caller-owned queue, length 1, item size
@@ -161,6 +167,7 @@ class AppCore {
   // Commands
   void cmdStatus();
   void cmdManualReport();
+  void cmdBluettiStatus(bool forget);
   void cmdNewSpool(const Command& cmd, QueueHandle_t reply, uint32_t now_ms);
   void finishNewSpool(float gross_g);
   void cmdActivateSpool(const Command& cmd);
@@ -213,6 +220,9 @@ class AppCore {
   domain::HumidityAlerts humidity_alerts_{};
   domain::PrintTracker tracker_{};
   domain::PowerPolicy power_{};
+  bool paused_for_power_ = false;  // one automatic pause per outage
+  void applyPowerConfig();
+  void maybePauseForPower(const domain::PowerReading& r);
   domain::PrinterMonitor monitor_{};
   domain::RecentFiles files_{};
   bool printer_link_ = false;
@@ -242,6 +252,14 @@ class AppCore {
   mutable portMUX_TYPE snapshot_mux_ = portMUX_INITIALIZER_UNLOCKED;
   protocol::StateBytes state_bytes_{};
   char printer_json_[256] = {};
+  protocol::PowerBytes power_bytes_{};
+  bool power_dirty_ = false;
+  uint32_t last_power_ms_ = 0;
+  void publishPower(uint32_t now_ms);
+  protocol::PowerPacket buildPowerPacket(uint32_t now_ms) const;
+  void recordPower(uint32_t now_ms);
+  uint32_t last_power_record_ts_ = 0;
+  bool powerFresh(uint32_t now_ms) const;
   uint32_t last_state_ms_ = 0;
   bool state_sent_once_ = false;
   bool printer_dirty_ = false;

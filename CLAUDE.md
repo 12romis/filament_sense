@@ -87,6 +87,9 @@ tools/ble_cli.py              тестер BLE-протоколу (bleak)
 
 ---
 
+## Зарядна станція BLUETTI (F8, `docs/bluetti-plan.md`)
+`bluetti_client` (BLE central) раз на `bluetti.poll_s` підключається до `AC50P*`, проходить шифрований handshake (`components/bluetti`, PSA), читає регістри й відключається. `app_core` → `PowerPolicy` → Telegram/`EVT power`, `POWER` (0x0012), прапорці `STATE` 14–15, записи живлення в журналі історії (`flags` bit7, лише `history_sync{kind:"power"}`). Ключі `bluetti.*`, `power.*` (схема конфігу v2, міграція v1 у `config_store`). Клієнт стартує **після** `BleGateway::start()` — інакше виклики NimBLE до `nimble_port_init` дають цикл перезавантажень.
+
 ## BLE-сполучення
 Нове сполучення приймається лише у вікні після утримання кнопки 1; вікно закривається після першого успішного bond. **Рішення приймається в `ble_hs_cfg.store_write_cb`** (запис нових ключів), а не на `BLE_GAP_EVENT_PARING_COMPLETE`: NimBLE шле цю подію й тоді, коли bonded-телефон лише відновлює шифрування. Колбек ставиться в `sync`, бо старт хоста (`ble_hs_pvcy`) повторно викликає `ble_store_config_init()` і перезаписує його.
 

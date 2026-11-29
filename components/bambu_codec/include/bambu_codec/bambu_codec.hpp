@@ -15,6 +15,8 @@ bool parseReport(const char* json, std::size_t len, domain::BambuReport& out);
 
 std::size_t buildGcodeLine(char* buf, std::size_t cap, const char* gcode);
 std::size_t buildPushall(char* buf, std::size_t cap);
+// {"print":{"command":"pause"}} — the printer keeps the part and resumes from its own screen.
+std::size_t buildPausePrint(char* buf, std::size_t cap);
 
 // gcode_file: "name.3mf" or "name_plate_N.gcode" (from RecentFiles). learned_param: plate
 // parameter seen from Bambu Studio. url_override: original URL learned with the file.

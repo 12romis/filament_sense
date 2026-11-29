@@ -134,6 +134,7 @@ extern "C" void app_main(void) {
   deps.sensors = &g_sensors;
   deps.notifier = &g_notifier;
   deps.bambu = &g_bambu;
+  deps.bluetti = &g_bluetti;
   deps.wifi = &g_wifi;
   deps.time = &g_time;
   deps.history = &g_history;
@@ -141,6 +142,7 @@ extern "C" void app_main(void) {
   sinks.on_state = &fsense::services::BleGateway::onState;
   sinks.on_printer = &fsense::services::BleGateway::onPrinter;
   sinks.on_event = &fsense::services::BleGateway::onEvent;
+  sinks.on_power = &fsense::services::BleGateway::onPower;
   sinks.ctx = &g_ble;
   g_app.setSinks(sinks);
   ESP_ERROR_CHECK(g_app.start(deps, g_config));
@@ -153,7 +155,7 @@ extern "C" void app_main(void) {
   ble_deps.wifi = &g_wifi;
   ble_deps.history = &g_history;
   ESP_ERROR_CHECK(g_ble.start(ble_deps, g_config.ble.name.data()));
-  // F8: idle until `power on` in the console (persistent settings come with B4).
+  // F8: after NimBLE (the task calls into it); app_core has already applied bluetti.enabled.
   ESP_ERROR_CHECK(g_bluetti.start(&fsense::services::AppCore::onPowerReading, &g_app));
 
   if (!fsense::domain::isComplete(g_config)) {

@@ -3,6 +3,7 @@
 #include <cmath>
 #include <cstring>
 
+#include "protocol/power_codec.hpp"
 #include "protocol/state_codec.hpp"
 
 using namespace fsense::protocol;
@@ -100,4 +101,58 @@ TEST(StateCodec, RejectsWrongLengthOrVersion) {
   EXPECT_FALSE(decodeState(nullptr, b.size(), out));
   b[0] = 2;
   EXPECT_FALSE(decodeState(b.data(), b.size(), out));
+}
+
+
+TEST(PowerCodec, RoundTripAndLayout) {
+  PowerPacket p;
+  p.soc = 61;
+  p.ac_in_w = 316;
+  p.ac_out_w = 583;
+  p.dc_out_w = 18;
+  p.grid_v_x10 = 2113;
+  p.runtime_min = 280;
+  p.flags = power_flags::kGrid | power_flags::kAcOn | power_flags::kFresh;
+  p.age_min = 1;
+  const PowerBytes b = encodePower(p);
+  EXPECT_EQ(b[0], kPowerVersion);
+  EXPECT_EQ(b[1], 61);
+  EXPECT_EQ(b[2], 316 & 0xFF);
+  EXPECT_EQ(b[3], 316 >> 8);
+  EXPECT_EQ(b[10], 2113 & 0xFF);
+  PowerPacket d;
+  ASSERT_TRUE(decodePower(b.data(), b.size(), d));
+  EXPECT_EQ(d.ac_out_w, 583);
+  EXPECT_EQ(d.grid_v_x10, 2113);
+  EXPECT_EQ(d.runtime_min, 280);
+  EXPECT_EQ(d.flags, p.flags);
+  EXPECT_FALSE(decodePower(b.data(), 15, d));
+}
+
+TEST(PowerCodec, HistoryRecordRoundTripThroughFlashFormat) {
+  PowerPacket p;
+  p.soc = 57;
+  p.ac_in_w = 321;
+  p.ac_out_w = 11;
+  p.dc_out_w = 18;
+  p.grid_v_x10 = 2040;
+  p.runtime_min = 600;
+  p.flags = power_flags::kGrid | power_flags::kCharging;
+  const HistoryRecord r = powerToHistory(p, 1795000000);
+  uint8_t bytes[kHistoryRecordSize];
+  encodeHistory(r, bytes, true);
+  HistoryRecord back;
+  ASSERT_TRUE(decodeHistory(bytes, back, true));
+  EXPECT_NE(back.flags & history_flags::kPowerRecord, 0);
+  PowerPacket d;
+  ASSERT_TRUE(historyToPower(back, d));
+  EXPECT_EQ(d.soc, 57);
+  EXPECT_EQ(d.ac_in_w, 321);
+  EXPECT_EQ(d.ac_out_w, 11);
+  EXPECT_EQ(d.dc_out_w, 18);
+  EXPECT_EQ(d.grid_v_x10, 2040);
+  EXPECT_EQ(d.runtime_min, 600);
+  EXPECT_EQ(d.flags, p.flags);
+  HistoryRecord env;
+  EXPECT_FALSE(historyToPower(env, d));
 }

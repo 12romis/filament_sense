@@ -66,11 +66,12 @@ ble_uuid128_t makeUuid(uint16_t x) {
 ble_uuid128_t g_svc_uuid = makeUuid(0x0001);
 ble_uuid128_t g_state_uuid = makeUuid(0x0010);
 ble_uuid128_t g_printer_uuid = makeUuid(0x0011);
+ble_uuid128_t g_power_uuid = makeUuid(0x0012);
 ble_uuid128_t g_cmd_uuid = makeUuid(0x0020);
 ble_uuid128_t g_evt_uuid = makeUuid(0x0021);
 ble_uuid128_t g_history_uuid = makeUuid(0x0030);
 
-ble_gatt_chr_def g_chrs[6] = {};
+ble_gatt_chr_def g_chrs[7] = {};
 ble_gatt_svc_def g_svcs[2] = {};
 
 int gapTrampoline(struct ble_gap_event* event, void* arg) {
@@ -164,6 +165,7 @@ esp_err_t BleGateway::start(const Deps& deps, const char* device_name) {
   const ChrSpec specs[] = {
       {&g_state_uuid, BLE_GATT_CHR_F_READ | BLE_GATT_CHR_F_READ_ENC | BLE_GATT_CHR_F_NOTIFY, &state_handle_},
       {&g_printer_uuid, BLE_GATT_CHR_F_READ | BLE_GATT_CHR_F_READ_ENC | BLE_GATT_CHR_F_NOTIFY, &printer_handle_},
+      {&g_power_uuid, BLE_GATT_CHR_F_READ | BLE_GATT_CHR_F_READ_ENC | BLE_GATT_CHR_F_NOTIFY, &power_handle_},
       {&g_cmd_uuid, BLE_GATT_CHR_F_WRITE | BLE_GATT_CHR_F_WRITE_ENC, &cmd_handle_},
       {&g_evt_uuid, BLE_GATT_CHR_F_NOTIFY, &evt_handle_},
       {&g_history_uuid, BLE_GATT_CHR_F_NOTIFY, &history_handle_},
@@ -176,7 +178,7 @@ esp_err_t BleGateway::start(const Deps& deps, const char* device_name) {
     g_chrs[i].flags = specs[i].flags;
     g_chrs[i].val_handle = specs[i].handle;
   }
-  g_chrs[5] = ble_gatt_chr_def{};  // terminator
+  g_chrs[sizeof(specs) / sizeof(specs[0])] = ble_gatt_chr_def{};  // terminator
   g_svcs[0] = ble_gatt_svc_def{};
   g_svcs[0].type = BLE_GATT_SVC_TYPE_PRIMARY;
   g_svcs[0].uuid = &g_svc_uuid.u;
@@ -374,11 +376,13 @@ int BleGateway::handleGap(void* raw) {
       const bool ok = event->enc_change.status == 0;
       bool send_state = false;
       bool send_printer = false;
+      bool send_power = false;
       xSemaphoreTake(conn_mutex_, portMAX_DELAY);
       if (Conn* c = findConn(h)) {
         c->encrypted = ok;
         send_state = ok && c->sub_state;
         send_printer = ok && c->sub_printer;
+        send_power = ok && c->sub_power;
       }
       xSemaphoreGive(conn_mutex_);
       if (ok && g_rejected_new_keys.exchange(false)) {
@@ -397,6 +401,7 @@ int BleGateway::handleGap(void* raw) {
       }
       if (send_state) sendStateTo(h, false);
       if (send_printer) sendPrinterTo(h, false);
+      if (send_power) sendPowerTo(h, false);
       updateLed();
       return 0;
     }
@@ -418,19 +423,23 @@ int BleGateway::handleGap(void* raw) {
       const bool on = event->subscribe.cur_notify != 0;
       bool send_state = false;
       bool send_printer = false;
+      bool send_power = false;
       xSemaphoreTake(conn_mutex_, portMAX_DELAY);
       if (Conn* c = findConn(h)) {
         if (attr == state_handle_) c->sub_state = on;
         if (attr == printer_handle_) c->sub_printer = on;
+        if (attr == power_handle_) c->sub_power = on;
         if (attr == evt_handle_) c->sub_evt = on;
         if (attr == history_handle_) c->sub_history = on;
         send_state = on && attr == state_handle_ && c->encrypted;
         send_printer = on && attr == printer_handle_ && c->encrypted;
+        send_power = on && attr == power_handle_ && c->encrypted;
       }
       xSemaphoreGive(conn_mutex_);
       // Contract v2 §3: STATE goes out right after subscription, no extra read needed.
       if (send_state) sendStateTo(h, false);
       if (send_printer) sendPrinterTo(h, false);
+      if (send_power) sendPowerTo(h, false);
       return 0;
     }
     case BLE_GAP_EVENT_MTU: {
@@ -456,6 +465,10 @@ int BleGateway::handleAccess(uint16_t conn_handle, uint16_t attr_handle, void* r
     if (attr_handle == state_handle_) {
       protocol::StateBytes bytes = d_.app->latestState();
       withPairingFlag(bytes);
+      return os_mbuf_append(ctxt->om, bytes.data(), bytes.size()) == 0 ? 0 : BLE_ATT_ERR_INSUFFICIENT_RES;
+    }
+    if (attr_handle == power_handle_) {
+      const protocol::PowerBytes bytes = d_.app->latestPower();
       return os_mbuf_append(ctxt->om, bytes.data(), bytes.size()) == 0 ? 0 : BLE_ATT_ERR_INSUFFICIENT_RES;
     }
     if (attr_handle == printer_handle_) {
@@ -510,16 +523,24 @@ void BleGateway::sendPrinterTo(uint16_t conn_handle, bool may_wait) {
   if (n > 2) notifyRaw(conn_handle, printer_handle_, json, n, may_wait);
 }
 
+void BleGateway::sendPowerTo(uint16_t conn_handle, bool may_wait) {
+  const protocol::PowerBytes bytes = d_.app->latestPower();
+  notifyRaw(conn_handle, power_handle_, bytes.data(), bytes.size(), may_wait);
+}
+
 void BleGateway::broadcast(Target target, const void* data, std::size_t len, bool may_wait) {
   uint16_t handles[kMaxConns];
   std::size_t n = 0;
   xSemaphoreTake(conn_mutex_, portMAX_DELAY);
   for (const Conn& c : conns_) {
-    const bool sub = target == Target::kState ? c.sub_state : target == Target::kPrinter ? c.sub_printer : c.sub_evt;
+    const bool sub = target == Target::kState     ? c.sub_state
+                     : target == Target::kPrinter ? c.sub_printer
+                     : target == Target::kPower   ? c.sub_power
+                                                  : c.sub_evt;
     if (c.used && c.encrypted && sub) handles[n++] = c.handle;
   }
   xSemaphoreGive(conn_mutex_);
-  const uint16_t attr = target == Target::kState ? state_handle_ : printer_handle_;
+  const uint16_t attr = target == Target::kState ? state_handle_ : target == Target::kPower ? power_handle_ : printer_handle_;
   for (std::size_t i = 0; i < n; ++i) notifyRaw(handles[i], attr, data, len, may_wait);
 }
 
@@ -561,6 +582,10 @@ void BleGateway::onState(const protocol::StateBytes& state, void* ctx) {
 
 void BleGateway::onPrinter(const char* json, void* ctx) {
   static_cast<BleGateway*>(ctx)->broadcast(Target::kPrinter, json, std::strlen(json), true);
+}
+
+void BleGateway::onPower(const protocol::PowerBytes& power, void* ctx) {
+  static_cast<BleGateway*>(ctx)->broadcast(Target::kPower, power.data(), power.size(), true);
 }
 
 void BleGateway::onEvent(const char* json, void* ctx) {
@@ -610,15 +635,33 @@ constexpr std::size_t kHistoryBatch = 200;
 struct HistoryBatch {
   protocol::HistoryRecord records[kHistoryBatch];
   std::size_t n = 0;
+  bool power = false;  // which record kind to collect
+};
+
+bool isPowerRecord(const protocol::HistoryRecord& r) { return (r.flags & protocol::history_flags::kPowerRecord) != 0; }
+
+struct KindCount {
+  bool power;
+  uint32_t n;
 };
 
 }  // namespace
 
 // limit: a page size, so a long first sync does not hold the command worker for minutes and the
 // app's other commands get answered between pages (contract v2 §4.4).
-void BleGateway::streamHistory(uint16_t conn, uint32_t seq, uint32_t since, uint32_t limit) {
+void BleGateway::streamHistory(uint16_t conn, uint32_t seq, uint32_t since, uint32_t limit, bool power) {
   history_cancel_ = false;
-  const uint32_t total = std::min(limit, d_.history->countSince(since));
+  // Both kinds share the journal: count only the requested one.
+  KindCount kc{power, 0};
+  d_.history->forEach(
+      since,
+      [](const protocol::HistoryRecord& r, void* ctx) {
+        auto* k = static_cast<KindCount*>(ctx);
+        if (isPowerRecord(r) == k->power) k->n++;
+        return true;
+      },
+      &kc);
+  const uint32_t total = std::min(limit, kc.n);
   char res[32];
   std::snprintf(res, sizeof(res), "{\"count\":%lu}", static_cast<unsigned long>(total));
   respondOk(conn, seq, res);
@@ -633,6 +676,7 @@ void BleGateway::streamHistory(uint16_t conn, uint32_t seq, uint32_t since, uint
 
   // Read in batches so the journal lock is never held while waiting on the radio.
   static HistoryBatch batch;
+  batch.power = power;
   uint8_t frame[256];
   uint16_t frames = 0;
   uint32_t sent = 0;
@@ -644,13 +688,14 @@ void BleGateway::streamHistory(uint16_t conn, uint32_t seq, uint32_t since, uint
         cursor,
         [](const protocol::HistoryRecord& r, void* ctx) {
           auto* b = static_cast<HistoryBatch*>(ctx);
+          if (isPowerRecord(r) != b->power) return true;
           b->records[b->n++] = r;
           return b->n < kHistoryBatch;
         },
         &batch);
     if (batch.n == 0) break;
     done = batch.n < kHistoryBatch;
-    cursor = batch.records[batch.n - 1].ts + 1;  // records are 1 per history period, ts are unique
+    cursor = batch.records[batch.n - 1].ts + 1;  // ts are unique within a kind
 
     // Only as many records as the page allows.
     batch.n = std::min<std::size_t>(batch.n, total - sent);
@@ -735,6 +780,7 @@ const CmdName kCommands[] = {
     {"set_config", CommandType::kSetConfig, kDefaultTimeoutMs},
     {"factory_reset", CommandType::kFactoryReset, kDefaultTimeoutMs},
     {"manual_report", CommandType::kManualReport, kDefaultTimeoutMs},
+    {"bluetti_status", CommandType::kBluettiStatus, kDefaultTimeoutMs},
     {"new_spool", CommandType::kNewSpool, kLongTimeoutMs},
     {"activate_spool", CommandType::kActivateSpool, kDefaultTimeoutMs},
     {"update_spool", CommandType::kUpdateSpool, kDefaultTimeoutMs},
@@ -808,8 +854,10 @@ void BleGateway::handleCommand(uint16_t conn, const char* json, std::size_t len)
     double limit = 0;
     num(root.ptr, "since", since);
     num(root.ptr, "limit", limit);
+    const char* kind = str(root.ptr, "kind");
     return streamHistory(conn, seq, since > 0 ? static_cast<uint32_t>(since) : 0,
-                         limit > 0 ? static_cast<uint32_t>(limit) : UINT32_MAX);
+                         limit > 0 ? static_cast<uint32_t>(limit) : UINT32_MAX,
+                         kind != nullptr && std::strcmp(kind, "power") == 0);
   }
   if (std::strcmp(name, "history_cancel") == 0) {
     history_cancel_ = false;  // nothing is running if we got here
@@ -844,6 +892,10 @@ void BleGateway::handleCommand(uint16_t conn, const char* json, std::size_t len)
                                                                                : "name");
   if (text != nullptr && std::snprintf(cmd.text, sizeof(cmd.text), "%s", text) >= static_cast<int>(sizeof(cmd.text))) {
     return respondErr(conn, seq, "invalid_args", "text field too long");
+  }
+  if (spec->type == CommandType::kBluettiStatus &&
+      cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(root.ptr, "forget"))) {
+    cmd.int_arg = 1;
   }
   if (spec->type == CommandType::kCalibKnown && !(cmd.grams > 0.0F)) {
     return respondErr(conn, seq, "invalid_args", "grams is required");

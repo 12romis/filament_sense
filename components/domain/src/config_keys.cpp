@@ -53,6 +53,13 @@ const Key kKeys[] = {
     FS_STR("cloud.user", cloud.user, false),
     FS_STR("cloud.pass", cloud.pass, true),
     FS_STR("ble.name", ble.name, false),
+    FS_NUM("bluetti.enabled", Kind::kBool, bluetti.enabled),
+    FS_NUM("bluetti.poll_s", Kind::kU16, bluetti.poll_s),
+    FS_NUM("power.capacity_wh", Kind::kU16, power.capacity_wh),
+    FS_NUM("power.soc_warn", Kind::kU16, power.soc_warn),
+    FS_NUM("power.soc_crit", Kind::kU16, power.soc_crit),
+    FS_NUM("power.outage_delay_s", Kind::kU16, power.outage_delay_s),
+    FS_NUM("power.pause_print_soc", Kind::kU16, power.pause_print_soc),
 };
 
 #undef FS_STR

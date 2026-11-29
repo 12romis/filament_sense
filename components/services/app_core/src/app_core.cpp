@@ -1,5 +1,6 @@
 #include "app_core/app_core.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdarg>
 #include <cstdio>
@@ -78,6 +79,7 @@ esp_err_t AppCore::start(const Deps& deps, const domain::DeviceConfig& config) {
   history_period_s_ = config_.scale.history_period_s;
   weight_alerts_.configure(weightAlertConfig(config_));
   humidity_alerts_.configure(humidityAlertConfig(config_));
+  applyPowerConfig();
 
   domain::ActiveSpool spool;
   if (d_.store->loadSpool(spool) == ESP_OK) {
@@ -116,6 +118,7 @@ void AppCore::run() {
     recordHistory(now);
     publishState(now, false);
     publishPrinter(now);
+    publishPower(now);
   }
 }
 
@@ -238,8 +241,47 @@ void AppCore::handleEvent(const Event& ev) {
 
 // ---------------------------------------------------------------------------- power station (F8)
 
+void AppCore::applyPowerConfig() {
+  domain::PowerPolicyConfig pc;
+  pc.capacity_wh = config_.power.capacity_wh;
+  pc.soc_warn = static_cast<uint8_t>(config_.power.soc_warn);
+  pc.soc_crit = static_cast<uint8_t>(config_.power.soc_crit);
+  pc.outage_delay_ms = static_cast<uint32_t>(config_.power.outage_delay_s) * 1000U;
+  pc.link_lost_ms = std::max<uint32_t>(600000U, static_cast<uint32_t>(config_.bluetti.poll_s) * 3000U);
+  power_.configure(pc);
+  if (d_.bluetti != nullptr) {
+    d_.bluetti->setPollSeconds(config_.bluetti.poll_s);
+    d_.bluetti->setEnabled(config_.bluetti.enabled);
+  }
+}
+
 void AppCore::handlePower(const domain::PowerReading& r, uint32_t now_ms) {
   if (const auto event = power_.onReading(r, now_ms); event.has_value()) reportPowerEvent(*event);
+  maybePauseForPower(r);
+  power_dirty_ = true;
+}
+
+// On battery a print that will not make it is better paused than half-done in the dark:
+// the printer holds the part and resumes from its own screen once power is back.
+void AppCore::maybePauseForPower(const domain::PowerReading& r) {
+  if (!power_.onBattery()) {
+    paused_for_power_ = false;
+    return;
+  }
+  const uint16_t limit = config_.power.pause_print_soc;
+  if (limit == 0 || paused_for_power_ || r.soc > limit || !printer_link_) return;
+  const domain::PrinterTelemetry& t = monitor_.telemetry();
+  if (!t.valid || std::strcmp(t.gcode_state.data(), "RUNNING") != 0) return;
+  char json[96];
+  if (bambu::buildPausePrint(json, sizeof(json)) == 0 || !d_.bambu->publish(json)) return;
+  paused_for_power_ = true;
+  char header[160];
+  std::snprintf(header, sizeof(header), "⏸ Друк поставлено на паузу: заряд станції %u %%, світла немає", r.soc);
+  ESP_LOGW(kTag, "%s", header);
+  notify(header);
+  emit("{\"evt\":\"power\",\"type\":\"print_paused\",\"soc\":%u,\"out_w\":%u,\"runtime_min\":0,"
+       "\"duration_s\":0,\"soc_used\":0}",
+       r.soc, static_cast<unsigned>(r.outW()));
 }
 
 void AppCore::tickPower(uint32_t now_ms) {
@@ -252,6 +294,9 @@ void AppCore::reportPowerEvent(const domain::PowerEvent& e) {
   char header[256];
   domain::formatPowerEvent(header, sizeof(header), e, print_left);
   ESP_LOGI(kTag, "%s", header);
+  if (e.type == domain::PowerEventType::kOutageStarted || e.type == domain::PowerEventType::kOutageEnded) {
+    recordPower(nowMs());
+  }
   notify(header);
   static const char* const kTypes[] = {"outage_started", "outage_ended", "soc_warn", "soc_crit",
                                        "fully_charged",  "link_lost",    "link_restored"};
@@ -445,6 +490,7 @@ void AppCore::handleCommand(const Command& cmd, QueueHandle_t q, uint32_t now_ms
   switch (cmd.type) {
     case CommandType::kStatus: cmdStatus(); break;
     case CommandType::kManualReport: cmdManualReport(); break;
+    case CommandType::kBluettiStatus: cmdBluettiStatus(cmd.int_arg == 1); break;
     case CommandType::kNewSpool:
       cmdNewSpool(cmd, q, now_ms);
       if (pending_new_spool_) return;  // answered once a stable reading arrives
@@ -539,6 +585,23 @@ void AppCore::cmdStatus() {
   std::snprintf(result_.msg + n, sizeof(result_.msg) - n, "\n📶 Wi-Fi: %s (%d dBm) · 🖨️ Принтер: %s%s%s",
                 wifi_link_ ? "так" : "ні", d_.wifi->rssi(), printer_link_ ? "на зв'язку" : "не на зв'язку",
                 t.valid ? ", " : "", t.valid ? t.gcode_state.data() : "");
+}
+
+void AppCore::cmdBluettiStatus(bool forget) {
+  if (d_.bluetti == nullptr) return fail("internal", "no station client");
+  if (forget) d_.bluetti->forgetStation();
+  const BluettiClient::Status s = d_.bluetti->status();
+  char err[sizeof(s.last_error) * 2];
+  protocol::jsonEscape(s.last_error, err, sizeof(err));
+  char res[256];
+  std::snprintf(res, sizeof(res),
+                "{\"enabled\":%s,\"found\":%s,\"name\":\"%s\",\"polls\":%lu,\"failures\":%lu,"
+                "\"last_error\":\"%s\",\"poll_ms\":%lu,\"fresh\":%s}",
+                config_.bluetti.enabled ? "true" : "false", s.found ? "true" : "false", s.name,
+                static_cast<unsigned long>(s.polls), static_cast<unsigned long>(s.failures), err,
+                static_cast<unsigned long>(s.last_duration_ms), powerFresh(nowMs()) ? "true" : "false");
+  succeed(res, "station %s, %lu polls, %lu failures", s.found ? s.name : "not found",
+          static_cast<unsigned long>(s.polls), static_cast<unsigned long>(s.failures));
 }
 
 void AppCore::cmdManualReport() {
@@ -696,7 +759,8 @@ void AppCore::commitConfig(const char* what) {
                 {domain::kSubTelegram, "telegram", true}, {domain::kSubBambu, "bambu", true},
                 {domain::kSubCloud, "cloud", true},       {domain::kSubBle, "ble", true},
                 {domain::kSubAlerts, "alerts", false},    {domain::kSubScale, "scale", false},
-                {domain::kSubPrinter, "printer", false}};
+                {domain::kSubPrinter, "printer", false},  {domain::kSubBluetti, "bluetti", true},
+                {domain::kSubPower, "power", false}};
   char restart[96] = {};
   char keys[128] = {};
   std::size_t rn = 0;
@@ -818,6 +882,7 @@ void AppCore::applyConfig(uint32_t mask) {
   if (mask & domain::kSubTime) d_.time->setTimezone(config_.tz.data());
   if (mask & domain::kSubTelegram) d_.notifier->configure(config_.telegram);
   if (mask & domain::kSubBambu) d_.bambu->apply(config_.bambu);
+  if (mask & (domain::kSubBluetti | domain::kSubPower)) applyPowerConfig();
   if (mask & domain::kSubAlerts) {
     weight_alerts_.configure(weightAlertConfig(config_));
     humidity_alerts_.configure(humidityAlertConfig(config_));
@@ -1029,6 +1094,7 @@ void AppCore::recordHistory(uint32_t now_ms) {
   history_recorded_once_ = true;
   last_history_ms_ = now_ms;
   if (d_.history->append(r) != ESP_OK) ESP_LOGW(kTag, "history append failed");
+  recordPower(now_ms);
 }
 
 // ---------------------------------------------------------------------------- BLE outputs
@@ -1063,6 +1129,10 @@ protocol::StatePacket AppCore::buildState() const {
   if (t.valid && t.hw_switch_state > 0) flags |= f::kFilamentPresent;
   if (!domain::isComplete(config_)) flags |= f::kConfigIncomplete;
   if (ledger_.plausible()) flags |= f::kSpoolPlausible;
+  if (powerFresh(nowMs())) {
+    flags |= f::kPowerLink;
+    if (power_.onBattery()) flags |= f::kPowerOnBattery;
+  }
   p.flags = flags;
 
   // Unstable readings are rounded to 1 g so that ADC noise does not flood notifications.
@@ -1126,6 +1196,68 @@ void AppCore::publishPrinter(uint32_t now_ms) {
   std::memcpy(printer_json_, json, sizeof(json));
   portEXIT_CRITICAL(&snapshot_mux_);
   if (sinks_.on_printer != nullptr) sinks_.on_printer(json, sinks_.ctx);
+}
+
+// A reading counts as current for three polls (or 10 min), after that the link is "lost".
+bool AppCore::powerFresh(uint32_t now_ms) const {
+  if (!config_.bluetti.enabled || !power_.hasReading()) return false;
+  const uint32_t window = std::max<uint32_t>(600000U, static_cast<uint32_t>(config_.bluetti.poll_s) * 3000U);
+  return now_ms - power_.lastReadingMs() < window;
+}
+
+protocol::PowerPacket AppCore::buildPowerPacket(uint32_t now_ms) const {
+  namespace pf = protocol::power_flags;
+  protocol::PowerPacket p;
+  if (power_.hasReading()) {
+    const domain::PowerReading& r = power_.last();
+    p.soc = r.soc;
+    p.ac_in_w = r.ac_in_w;
+    p.dc_in_w = r.dc_in_w;
+    p.ac_out_w = r.ac_out_w;
+    p.dc_out_w = r.dc_out_w;
+    p.grid_v_x10 = r.grid_v_x10;
+    p.runtime_min = static_cast<uint16_t>(std::min<uint32_t>(power_.runtimeMinutes(), 65535U));
+    if (r.gridPresent()) p.flags |= pf::kGrid;
+    if (r.charging()) p.flags |= pf::kCharging;
+    if (r.ac_on) p.flags |= pf::kAcOn;
+    if (r.dc_on) p.flags |= pf::kDcOn;
+    if (power_.onBattery()) p.flags |= pf::kOnBattery;
+    p.age_min = static_cast<uint8_t>(std::min<uint32_t>((now_ms - power_.lastReadingMs()) / 60000U, 255U));
+  }
+  if (powerFresh(now_ms)) p.flags |= pf::kFresh;
+  if (config_.bluetti.enabled) p.flags |= pf::kEnabled;
+  return p;
+}
+
+void AppCore::publishPower(uint32_t now_ms) {
+  constexpr uint32_t kPowerHeartbeatMs = 60000;
+  if (!power_dirty_ && now_ms - last_power_ms_ < kPowerHeartbeatMs) return;
+  power_dirty_ = false;
+  last_power_ms_ = now_ms;
+  const protocol::PowerBytes bytes = protocol::encodePower(buildPowerPacket(now_ms));
+  portENTER_CRITICAL(&snapshot_mux_);
+  power_bytes_ = bytes;
+  portEXIT_CRITICAL(&snapshot_mux_);
+  if (sinks_.on_power != nullptr && config_.bluetti.enabled) sinks_.on_power(bytes, sinks_.ctx);
+}
+
+// Power history shares the HISTORY journal (record flag kPowerRecord): one per history period
+// while the station data is fresh, plus one at each outage start/end for exact bands.
+void AppCore::recordPower(uint32_t now_ms) {
+  if (d_.history == nullptr || !d_.history->ready() || !powerFresh(now_ms)) return;
+  const uint32_t ts = platform::TimeService::nowEpoch();
+  if (ts == 0 || ts == last_power_record_ts_) return;  // ts unique per kind: the sync cursor relies on it
+  last_power_record_ts_ = ts;
+  if (d_.history->append(protocol::powerToHistory(buildPowerPacket(now_ms), ts)) != ESP_OK) {
+    ESP_LOGW(kTag, "power history append failed");
+  }
+}
+
+protocol::PowerBytes AppCore::latestPower() const {
+  portENTER_CRITICAL(&snapshot_mux_);
+  const protocol::PowerBytes copy = power_bytes_;
+  portEXIT_CRITICAL(&snapshot_mux_);
+  return copy;
 }
 
 protocol::StateBytes AppCore::latestState() const {

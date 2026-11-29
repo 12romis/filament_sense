@@ -9,6 +9,8 @@ Examples:
   python tools/ble_cli.py new_spool '{"spool_id":5,"nominal":1000,"name":"eSun PLA+"}'
   python tools/ble_cli.py reprint '{"bed":60}'
   python tools/ble_cli.py history_sync '{"since":0}' --verbose
+  python tools/ble_cli.py history_sync '{"since":0,"kind":"power"}' --verbose
+  python tools/ble_cli.py bluetti_status
 
 The first encrypted access triggers pairing: hold button 1 on the device for 3 s first
 (pairing window), otherwise the device rejects the bond.
@@ -27,6 +29,7 @@ BASE = "6ab7{:04x}-cf0c-4a31-bff2-b42590dc21b7"
 SERVICE = BASE.format(0x0001)
 STATE = BASE.format(0x0010)
 PRINTER = BASE.format(0x0011)
+POWER = BASE.format(0x0012)
 CMD = BASE.format(0x0020)
 EVT = BASE.format(0x0021)
 HISTORY = BASE.format(0x0030)
@@ -36,7 +39,17 @@ SPOOL_STATES = ["none", "active", "removed", "suspect_new", "finished"]
 PRINTER_STATES = ["unknown", "idle", "prepare", "running", "pause", "finish", "failed", "offline"]
 FLAGS = ["weight_valid", "weight_stable", "during_print", "env_valid", "wifi_up", "printer_link",
          "time_synced", "calibrated", "filament_known", "filament_present", "pairing_window",
-         "config_incomplete", "spool_plausible", "cloud_link"]
+         "config_incomplete", "spool_plausible", "cloud_link", "power_on_battery", "power_link"]
+POWER_FLAGS = ["grid", "charging", "ac_on", "dc_on", "on_battery", "fresh", "enabled"]
+
+
+def decode_power(data: bytes) -> dict:
+    if len(data) != 16 or data[0] != 1:
+        return {"error": f"unexpected POWER ({len(data)} bytes)"}
+    _v, soc, ac_in, dc_in, ac_out, dc_out, grid, runtime, flags, age = struct.unpack("<BBHHHHHHBB", data)
+    return {"soc": soc, "in_w": {"ac": ac_in, "dc": dc_in}, "out_w": {"ac": ac_out, "dc": dc_out},
+            "grid_v": grid / 10, "runtime_min": runtime, "age_min": age,
+            "flags": [n for i, n in enumerate(POWER_FLAGS) if flags & (1 << i)]}
 
 
 def decode_state(data: bytes) -> dict:
@@ -134,6 +147,9 @@ async def run(args):
     def on_printer(_, data: bytearray):
         print("PRINTER", data.decode("utf-8", "replace"))
 
+    def on_power(_, data: bytearray):
+        print("POWER", json.dumps(decode_power(bytes(data)), ensure_ascii=False))
+
     def on_evt(_, data: bytearray):
         msg = evt.push(bytes(data))
         if msg is None:
@@ -143,7 +159,7 @@ async def run(args):
         else:
             print("EVT", json.dumps(msg, ensure_ascii=False))
 
-    async with BleakClient(target, timeout=20) as client:
+    async with BleakClient(target, timeout=40) as client:
         print(f"connected, mtu={client.mtu_size}", file=sys.stderr)
         try:
             proto = (await client.read_gatt_char(DIS_SOFTWARE_REV)).decode()
@@ -155,6 +171,10 @@ async def run(args):
         await client.start_notify(STATE, on_state)
         await client.start_notify(PRINTER, on_printer)
         await client.start_notify(HISTORY, on_history)
+        try:
+            await client.start_notify(POWER, on_power)
+        except Exception as e:  # firmware before F8
+            print(f"no POWER characteristic: {e}", file=sys.stderr)
 
         if args.command == "monitor":
             await asyncio.sleep(args.seconds)

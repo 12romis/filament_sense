@@ -63,6 +63,7 @@ class PowerPolicy {
   std::optional<PowerEvent> onTick(uint32_t now_ms);
 
   bool hasReading() const { return has_reading_; }
+  uint32_t lastReadingMs() const { return last_reading_ms_; }
   const PowerReading& last() const { return last_; }
   bool onBattery() const { return outage_; }
   // Minutes left at the smoothed load; 0 when nothing is drawn or no data.

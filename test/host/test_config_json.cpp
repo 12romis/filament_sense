@@ -63,3 +63,18 @@ TEST(ConfigJson, RoundTripNonSecretFields) {
   ASSERT_EQ(config_json::applyPatch(b, buf, err, sizeof(err)), nullptr) << err;
   EXPECT_EQ(domain::changedSubsystems(a, b), 0U);
 }
+
+TEST(ConfigJson, PatchesStationSettings) {
+  domain::DeviceConfig c = domain::defaultConfig();
+  char err[96];
+  ASSERT_EQ(config_json::applyPatch(c, R"({"bluetti":{"enabled":true,"poll_s":30},"power":{"soc_warn":40}})", err,
+                                    sizeof(err)),
+            nullptr)
+      << err;
+  EXPECT_TRUE(c.bluetti.enabled);
+  EXPECT_EQ(c.bluetti.poll_s, 30);
+  EXPECT_EQ(c.power.soc_warn, 40);
+  char json[2048];
+  ASSERT_GT(config_json::encode(c, json, sizeof(json)), 0U);
+  EXPECT_NE(std::string(json).find("\"bluetti\":{\"enabled\":true,\"poll_s\":30}"), std::string::npos) << json;
+}

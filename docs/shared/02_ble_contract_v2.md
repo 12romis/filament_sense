@@ -26,6 +26,7 @@
 | **FilamentSense v2 service** | `6ab70001-cf0c-4a31-bff2-b42590dc21b7` | — | — |
 | `STATE` | `6ab70010-cf0c-4a31-bff2-b42590dc21b7` | Read, Notify (enc) | binary, §3 |
 | `PRINTER` | `6ab70011-cf0c-4a31-bff2-b42590dc21b7` | Read, Notify (enc) | JSON ≤ 240 Б, §6 |
+| `POWER` | `6ab70012-cf0c-4a31-bff2-b42590dc21b7` | Read, Notify (enc) | binary 16 Б, §3a (F8, зарядна станція) |
 | `CMD` | `6ab70020-cf0c-4a31-bff2-b42590dc21b7` | Write with response (enc), до 512 Б (long write дозволено) | JSON, §4 |
 | `EVT` | `6ab70021-cf0c-4a31-bff2-b42590dc21b7` | Notify (enc) | фреймований JSON, §5 |
 | `HISTORY` | `6ab70030-cf0c-4a31-bff2-b42590dc21b7` | Notify (enc) | binary, §7 |
@@ -74,7 +75,25 @@
 | 11 | `config_incomplete` | бракує обов'язкового конфігу (Wi-Fi) |
 | 12 | `spool_plausible` | `implied_core` котушки в допустимому діапазоні |
 | 13 | `cloud_link` | MQTT на VPS підключено (F7) |
-| 14–15 | — | резерв |
+| 14 | `power_on_battery` | F8: відключення світла підтверджене, станція на батареї |
+| 15 | `power_link` | F8: є свіжі дані станції (деталі — `POWER`) |
+
+## 3a. `POWER` — 16 байт, версія 1 (F8)
+
+Знімок зарядної станції BLUETTI. Нотифікація — після кожного опитування станції і не рідше раз на 60 с, поки `bluetti.enabled`; одразу після підписки. Little-endian.
+
+| Зсув | Тип | Поле |
+|---|---|---|
+| 0 | u8 | версія = 1 |
+| 1 | u8 | `soc`, % |
+| 2 | u16 | вхід AC (мережа), Вт |
+| 4 | u16 | вхід DC (сонце), Вт |
+| 6 | u16 | вихід AC, Вт |
+| 8 | u16 | вихід DC, Вт |
+| 10 | u16 | напруга мережі ×0,1 В (без мережі — шум 1–2 В) |
+| 12 | u16 | «вистачить на», хв, за згладженим навантаженням (0 — невідомо) |
+| 14 | u8 | прапорці: bit0 grid, bit1 charging, bit2 ac_on, bit3 dc_on, bit4 on_battery (підтверджене відключення), bit5 fresh, bit6 enabled |
+| 15 | u8 | вік показання, хв (≤ 255) |
 
 ## 4. `CMD` — команди (JSON)
 
@@ -121,6 +140,8 @@
 | `history_info` | — | `{"count":8640,"oldest":1792400000,"newest":1795000000,"period":300,"capacity":21760}` |
 | `history_sync` | `since` (Unix с, 0 — усе), `limit`? (сторінка; без нього — усе) | `{"count":288}` (≤ `limit`); далі потік `HISTORY`, завершується end-кадром. Клієнт запитує сторінками (застосунок — по 500), доки `count == limit`, щоб між сторінками виконувались інші команди |
 | `history_cancel` | — | `{}`; зупиняє `history_sync`, що виконується (кінцевий кадр усе одно надходить) |
+| `history_sync` з `kind: "power"` | `since`, `limit`?, `kind` | те саме, але лише записи живлення (§7); без `kind` записи живлення пропускаються |
+| `bluetti_status` | `forget`? (bool — забути станцію й шукати знову) | `{"enabled":true,"found":true,"name":"AC50P…","polls":12,"failures":1,"last_error":"","poll_ms":2480,"fresh":true}` (`poll_ms` — тривалість останнього опитування) |
 
 ### 4.5 Принтер (поведінка як у v1)
 
@@ -213,11 +234,13 @@
 | 14 | i16 | `temp_c_x100` (`INT16_MIN` — немає) |
 | 16 | u16 | `humidity_x100` |
 | 18 | u16 | `pressure_hpa_x10` |
-| 20 | u8 | `flags`: bit0 weight_stable, bit1 during_print, bit2 env_valid, bit3 printer_running |
+| 20 | u8 | `flags`: bit0 weight_stable, bit1 during_print, bit2 env_valid, bit3 printer_running, bit7 power_record |
 | 21 | u8 | резерв |
 | 22 | u16 | резерв |
 
 Клієнт дедуплікує записи за `ts`. Записи без синхронізованого часу (`ts` < 1 700 000 000) пристрій у журнал не пише.
+
+**Записи живлення (F8, `flags` bit7):** той самий журнал, раз на `history_period_s`, поки є свіжі дані станції, плюс по одному на початку й наприкінці відключення. Поля: `spool_id` = `soc | power_flags << 8 | runtime_min << 16` (прапорці як у §3a), `gross_g` = напруга мережі, В; `remaining_g` = вихід AC, Вт; `temp_c_x100` = вихід DC, Вт; `humidity_x100` = вхід AC, Вт; `pressure_hpa_x10` = вхід DC, Вт. Надсилаються лише з `history_sync{kind:"power"}`. `history_info.count` рахує обидва види.
 
 ## 8. Конфіг (`get_config` / `set_config`)
 
@@ -232,7 +255,9 @@
   "scale":   {"stable_range_g": 2, "history_period_s": 300, "core_min_g": 80, "core_max_g": 450, "net_tolerance_pct": 3},
   "printer": {"bed_step_c": 9, "bed_step_s": 15, "reprint_bed_c": 55, "load_temp_c": 220},
   "cloud":   {"enabled": false, "uri": "", "user": "", "has_pass": false},
-  "ble":     {"name": "FilamentSense"}
+  "ble":     {"name": "FilamentSense"},
+  "bluetti": {"enabled": true, "poll_s": 60},
+  "power":   {"capacity_wh": 512, "soc_warn": 30, "soc_crit": 15, "outage_delay_s": 60, "pause_print_soc": 0}
 }
 ```
 

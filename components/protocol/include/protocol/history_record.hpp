@@ -17,6 +17,9 @@ inline constexpr uint8_t kWeightStable = 1U << 0;
 inline constexpr uint8_t kDuringPrint = 1U << 1;
 inline constexpr uint8_t kEnvValid = 1U << 2;
 inline constexpr uint8_t kPrinterRunning = 1U << 3;
+// F8: a power station record (see power_codec.hpp), not a weight/environment one.
+// history_sync sends these only with kind "power".
+inline constexpr uint8_t kPowerRecord = 1U << 7;
 }  // namespace history_flags
 
 struct HistoryRecord {
