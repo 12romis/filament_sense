@@ -18,7 +18,16 @@ FetchContent_Declare(
   URL https://github.com/DaveGamble/cJSON/archive/refs/tags/v1.7.19.tar.gz
   DOWNLOAD_EXTRACT_TIMESTAMP TRUE
   SOURCE_SUBDIR do-not-add)
-FetchContent_MakeAvailable(googletest cjson)
+# TF-PSA-Crypto: the PSA crypto of mbedTLS 4 that ESP-IDF v6.1 ships (components/bluetti).
+FetchContent_Declare(
+  tfpsacrypto
+  URL https://github.com/Mbed-TLS/TF-PSA-Crypto/releases/download/tf-psa-crypto-1.1.0/tf-psa-crypto-1.1.0.tar.bz2
+  URL_HASH SHA256=a0b011b7f2c427cc8ee70116bb2d859543014534ae4d7020a69613aec10dc1b4
+  DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
+set(ENABLE_TESTING OFF CACHE BOOL "" FORCE)
+set(ENABLE_PROGRAMS OFF CACHE BOOL "" FORCE)
+set(TF_PSA_CRYPTO_FATAL_WARNINGS OFF CACHE BOOL "" FORCE)
+FetchContent_MakeAvailable(googletest cjson tfpsacrypto)
 add_library(cjson STATIC ${cjson_SOURCE_DIR}/cJSON.c)
 target_include_directories(cjson PUBLIC ${cjson_SOURCE_DIR})
 
@@ -34,6 +43,7 @@ add_subdirectory(${FS_COMPONENTS}/protocol ${CMAKE_BINARY_DIR}/protocol)
 add_subdirectory(${FS_COMPONENTS}/bambu_codec ${CMAKE_BINARY_DIR}/bambu_codec)
 add_subdirectory(${FS_COMPONENTS}/config_json ${CMAKE_BINARY_DIR}/config_json)
 add_subdirectory(${FS_COMPONENTS}/history_ring ${CMAKE_BINARY_DIR}/history_ring)
+add_subdirectory(${FS_COMPONENTS}/bluetti ${CMAKE_BINARY_DIR}/bluetti)
 
 # Hardware-independent parts of driver components (their IDF CMakeLists are not used here).
 set(FS_DRIVERS ${FS_COMPONENTS}/drivers)
@@ -46,7 +56,7 @@ target_include_directories(drivers_pure PUBLIC
   ${FS_DRIVERS}/buttons/include
   ${FS_DRIVERS}/status_led/include)
 
-foreach(lib domain protocol bambu_codec config_json history_ring drivers_pure)
+foreach(lib domain protocol bambu_codec config_json history_ring bluetti drivers_pure)
   target_compile_options(${lib} PRIVATE -Wall -Wextra -Wpedantic -Werror)
 endforeach()
 
@@ -54,6 +64,8 @@ enable_testing()
 add_executable(host_tests
   test_alert_policy.cpp
   test_bambu_codec.cpp
+  test_bluetti.cpp
+  test_power_policy.cpp
   test_printer_monitor.cpp
   test_recent_files.cpp
   test_report_text.cpp
@@ -73,7 +85,7 @@ add_executable(host_tests
   test_spool_math.cpp
   test_state_codec.cpp)
 target_compile_options(host_tests PRIVATE -Wall -Wextra -Werror)
-target_link_libraries(host_tests PRIVATE domain protocol bambu_codec config_json history_ring drivers_pure cjson GTest::gtest_main)
+target_link_libraries(host_tests PRIVATE domain protocol bambu_codec config_json history_ring bluetti drivers_pure cjson GTest::gtest_main)
 target_compile_definitions(host_tests PRIVATE FS_REPO_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../..")
 
 include(GoogleTest)

@@ -6,6 +6,7 @@ set(domain_srcs
     src/config_keys.cpp
     src/config_model.cpp
     src/heat_plan.cpp
+    src/power_policy.cpp
     src/print_tracker.cpp
     src/printer_monitor.cpp
     src/recent_files.cpp

@@ -1,0 +1,760 @@
+{
+ "connect_s": 1.3403825759887695,
+ "session_s": 7.883203983306885,
+ "mtu": 23,
+ "registers": {
+  "100": [
+   2310,
+   10,
+   57,
+   2,
+   191,
+   191,
+   0,
+   0,
+   0,
+   0
+  ],
+  "110": [
+   17217,
+   12341,
+   80,
+   0,
+   0,
+   0,
+   3136,
+   2498,
+   569,
+   0
+  ],
+  "120": [
+   1,
+   1,
+   1,
+   56,
+   1031,
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "130": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "140": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "150": [
+   0,
+   0,
+   0,
+   0,
+   3,
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "160": [
+   0,
+   1,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "170": [],
+  "180": [],
+  "190": [],
+  "1300": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "1310": [
+   0,
+   0,
+   1,
+   0,
+   17,
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "1320": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "1330": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "2000": [
+   0,
+   6667,
+   7442,
+   6913,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "2010": [
+   0,
+   1,
+   1,
+   0,
+   0,
+   1,
+   5,
+   0,
+   1,
+   10
+  ],
+  "2020": [
+   0,
+   1,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "2030": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ]
+ },
+ "log": [
+  {
+   "t": 1795973877.184,
+   "kind": "rx",
+   "data": "2a2a0104fa11d71301fa"
+  },
+  {
+   "t": 1795973877.185,
+   "kind": "challenge",
+   "msg": "2a2a0104fa11d71301fa",
+   "reply": "2a2a020477f9ba8202b2",
+   "unsecure_iv": "de3bd9ff1e189eba77f9ba82f5b6ca39",
+   "unsecure_key": "9ba41cca9e91df4b07685a1bcb552304"
+  },
+  {
+   "t": 1795973877.185,
+   "kind": "tx",
+   "uuid": "0000ff02-0000-1000-8000-00805f9b34fb",
+   "data": "2a2a020477f9ba8202b2"
+  },
+  {
+   "t": 1795973877.274,
+   "kind": "rx",
+   "data": "2a2a0301000004"
+  },
+  {
+   "t": 1795973877.29,
+   "kind": "rx",
+   "data": "0086e6d8fc9834f275bbc202d1e0f8a4102d7efd0ebcc4b103b36bd65f19660b7f49842af27387b0c78182fea1056a0c8275818271875ff9813fad9e3bff2f964cfe08032dbde6181a429e587de0f6d8f517537914ccdba69a349ef2bbcd06af9ed97c04e7204a13c86fbf2771c425ea46b4c6584600f97fe70f51d1bc12b1ff027450216850debf903543a3420cc898ad8a"
+  },
+  {
+   "t": 1795973877.293,
+   "kind": "aes_decrypt",
+   "key": "9ba41cca9e91df4b07685a1bcb552304",
+   "iv": "de3bd9ff1e189eba77f9ba82f5b6ca39",
+   "cipher": "0086e6d8fc9834f275bbc202d1e0f8a4102d7efd0ebcc4b103b36bd65f19660b7f49842af27387b0c78182fea1056a0c8275818271875ff9813fad9e3bff2f964cfe08032dbde6181a429e587de0f6d8f517537914ccdba69a349ef2bbcd06af9ed97c04e7204a13c86fbf2771c425ea46b4c6584600f97fe70f51d1bc12b1ff027450216850debf903543a3420cc898ad8a",
+   "plain": "2a2a04802e410f916136944ffe6457e265350436575e9830a20bb38afaf41b262d0602a052e269ccdd90e08192e9c3f481a28ebb2946b353cc02eec8eb3c12b4c90e7c7f482ac7f7ef9adfc96e82e561e24106d856dc0a96e34770b9dfa5a02ee33b1b2664be4fc96b3bcd6837e50dd7d951ba4f52339ef92e85d203e8c6d596be2f6bab41ea"
+  },
+  {
+   "t": 1795973877.3,
+   "kind": "my_keypair",
+   "priv": "0a56b1dfdd4010c3aae27dab124be547ecbe7952c1cd7bfc6e7699643ccbb2df",
+   "pub": "73434c891ea9f46bdc25f748989f0e3865a3e4704f6528bb5652e740c410ed351b260cad9e0f9437e57de54db12106877a31ea91b3c94680c931f47057bdc50e"
+  },
+  {
+   "t": 1795973877.3,
+   "kind": "aes_encrypt",
+   "key": "9ba41cca9e91df4b07685a1bcb552304",
+   "iv": "de3bd9ff1e189eba77f9ba82f5b6ca39",
+   "plain": "2a2a058073434c891ea9f46bdc25f748989f0e3865a3e4704f6528bb5652e740c410ed351b260cad9e0f9437e57de54db12106877a31ea91b3c94680c931f47057bdc50e2fdc45494144bad00fabd2fb8c9db158ad0988882ccb7e109a816e7742cba5131a8d765d99cd1ed0d8163f8908dd87ca0b0bb8db803c881aa7d4b768ebb8b0053de1",
+   "cipher": "0086e0f94f03d1785a2a728397ac659e9b8157939ff0984a0eb56c542be487c67e535a759b5dd0cc907815c352d8c8a0d837d392bf11ed18fc30b6512ff63426e30f8e31e2c18de852db80e5f20164132ee604bc3e9de2b3fb87f22d43cf96781802ac6e391abed18f48249486b909d1863c332778e1405911a78c10b54a5244f000f6417494710cb984a40665f3c8051418"
+  },
+  {
+   "t": 1795973877.3,
+   "kind": "peer_pubkey",
+   "msg": "2a2a04802e410f916136944ffe6457e265350436575e9830a20bb38afaf41b262d0602a052e269ccdd90e08192e9c3f481a28ebb2946b353cc02eec8eb3c12b4c90e7c7f482ac7f7ef9adfc96e82e561e24106d856dc0a96e34770b9dfa5a02ee33b1b2664be4fc96b3bcd6837e50dd7d951ba4f52339ef92e85d203e8c6d596be2f6bab41ea",
+   "reply_encrypted": "0086e0f94f03d1785a2a728397ac659e9b8157939ff0984a0eb56c542be487c67e535a759b5dd0cc907815c352d8c8a0d837d392bf11ed18fc30b6512ff63426e30f8e31e2c18de852db80e5f20164132ee604bc3e9de2b3fb87f22d43cf96781802ac6e391abed18f48249486b909d1863c332778e1405911a78c10b54a5244f000f6417494710cb984a40665f3c8051418"
+  },
+  {
+   "t": 1795973877.3,
+   "kind": "tx",
+   "uuid": "0000ff02-0000-1000-8000-00805f9b34fb",
+   "data": "0086e0f94f03d1785a2a728397ac659e9b8157939ff0984a0eb56c542be487c67e535a759b5dd0cc907815c352d8c8a0d837d392bf11ed18fc30b6512ff63426e30f8e31e2c18de852db80e5f20164132ee604bc3e9de2b3fb87f22d43cf96781802ac6e391abed18f48249486b909d1863c332778e1405911a78c10b54a5244f000f6417494710cb984a40665f3c8051418"
+  },
+  {
+   "t": 1795973878.385,
+   "kind": "rx",
+   "data": "0007450e07df5e2acd18bcb35f34f63fe906"
+  },
+  {
+   "t": 1795973878.386,
+   "kind": "aes_decrypt",
+   "key": "9ba41cca9e91df4b07685a1bcb552304",
+   "iv": "de3bd9ff1e189eba77f9ba82f5b6ca39",
+   "cipher": "0007450e07df5e2acd18bcb35f34f63fe906",
+   "plain": "2a2a0601000007"
+  },
+  {
+   "t": 1795973878.386,
+   "kind": "key_accepted",
+   "msg": "2a2a0601000007",
+   "secure_key": "3b31d0fa53f0014c5e83db949cbb2b505e196f8d9d0c89f8970abcd24c852141"
+  },
+  {
+   "t": 1795973882.144,
+   "kind": "aes_encrypt",
+   "key": "3b31d0fa53f0014c5e83db949cbb2b505e196f8d9d0c89f8970abcd24c852141",
+   "iv": null,
+   "plain": "01030064000a8412",
+   "cipher": "0008ec8e8ac5c8c8ea6fc33d7fddb1ec679cb8557d7e"
+  },
+  {
+   "t": 1795973882.144,
+   "kind": "tx",
+   "uuid": "0000ff02-0000-1000-8000-00805f9b34fb",
+   "data": "0008ec8e8ac5c8c8ea6fc33d7fddb1ec679cb8557d7e"
+  },
+  {
+   "t": 1795973882.181,
+   "kind": "rx",
+   "data": "0019527f113938276d5c0334d6ceca7911142ead23d364f36a31908ac632b13c1ca3b4999006"
+  },
+  {
+   "t": 1795973882.181,
+   "kind": "aes_decrypt",
+   "key": "3b31d0fa53f0014c5e83db949cbb2b505e196f8d9d0c89f8970abcd24c852141",
+   "iv": null,
+   "cipher": "0019527f113938276d5c0334d6ceca7911142ead23d364f36a31908ac632b13c1ca3b4999006",
+   "plain": "0103140906000a0039000200bf00bf00000000000000003d64"
+  },
+  {
+   "t": 1795973882.181,
+   "kind": "aes_encrypt",
+   "key": "3b31d0fa53f0014c5e83db949cbb2b505e196f8d9d0c89f8970abcd24c852141",
+   "iv": null,
+   "plain": "0103006e000aa410",
+   "cipher": "0008d3691508c9fd4a8ea52b0ff7ecfba9d717d61ccf"
+  },
+  {
+   "t": 1795973882.181,
+   "kind": "tx",
+   "uuid": "0000ff02-0000-1000-8000-00805f9b34fb",
+   "data": "0008d3691508c9fd4a8ea52b0ff7ecfba9d717d61ccf"
+  },
+  {
+   "t": 1795973882.225,
+   "kind": "rx",
+   "data": "00193c3ea11afe668f00bc9526cef830e3ed2ed6a7a6642416a1d6afa76f61e9d99a5e76b5bc"
+  },
+  {
+   "t": 1795973882.225,
+   "kind": "aes_decrypt",
+   "key": "3b31d0fa53f0014c5e83db949cbb2b505e196f8d9d0c89f8970abcd24c852141",
+   "iv": null,
+   "cipher": "00193c3ea11afe668f00bc9526cef830e3ed2ed6a7a6642416a1d6afa76f61e9d99a5e76b5bc",
+   "plain": "0103144341303500500000000000000c4009c20239000070a9"
+  },
+  {
+   "t": 1795973882.225,
+   "kind": "aes_encrypt",
+   "key": "3b31d0fa53f0014c5e83db949cbb2b505e196f8d9d0c89f8970abcd24c852141",
+   "iv": null,
+   "plain": "01030078000a45d4",
+   "cipher": "0008fb7f9fcaa0286415a507529023001fbf507e169c"
+  },
+  {
+   "t": 1795973882.225,
+   "kind": "tx",
+   "uuid": "0000ff02-0000-1000-8000-00805f9b34fb",
+   "data": "0008fb7f9fcaa0286415a507529023001fbf507e169c"
+  },
+  {
+   "t": 1795973882.27,
+   "kind": "rx",
+   "data": "001944010b6ce91cb91ec6fb9b5bc51ea370516f3265f9a348b426a2b76ce5c36843ba664432"
+  },
+  {
+   "t": 1795973882.271,
+   "kind": "aes_decrypt",
+   "key": "3b31d0fa53f0014c5e83db949cbb2b505e196f8d9d0c89f8970abcd24c852141",
+   "iv": null,
+   "cipher": "001944010b6ce91cb91ec6fb9b5bc51ea370516f3265f9a348b426a2b76ce5c36843ba664432",
+   "plain": "0103140001000100010038040700000000000000000000bb08"
+  },
+  {
+   "t": 1795973882.271,
+   "kind": "aes_encrypt",
+   "key": "3b31d0fa53f0014c5e83db949cbb2b505e196f8d9d0c89f8970abcd24c852141",
+   "iv": null,
+   "plain": "01030082000a65e5",
+   "cipher": "000851f86e4b21317fbd07cd6aff8fefc705f45264e0"
+  },
+  {
+   "t": 1795973882.271,
+   "kind": "tx",
+   "uuid": "0000ff02-0000-1000-8000-00805f9b34fb",
+   "data": "000851f86e4b21317fbd07cd6aff8fefc705f45264e0"
+  },
+  {
+   "t": 1795973882.316,
+   "kind": "rx",
+   "data": "00198a1ed28675adf82f6e820b44b8e0fbc1bda0330cb2d2f42586751bb1859ef5c1d43d3ded"
+  },
+  {
+   "t": 1795973882.316,
+   "kind": "aes_decrypt",
+   "key": "3b31d0fa53f0014c5e83db949cbb2b505e196f8d9d0c89f8970abcd24c852141",
+   "iv": null,
+   "cipher": "00198a1ed28675adf82f6e820b44b8e0fbc1bda0330cb2d2f42586751bb1859ef5c1d43d3ded",
+   "plain": "0103140000000000000000000000000000000000000000a367"
+  },
+  {
+   "t": 1795973882.316,
+   "kind": "aes_encrypt",
+   "key": "3b31d0fa53f0014c5e83db949cbb2b505e196f8d9d0c89f8970abcd24c852141",
+   "iv": null,
+   "plain": "0103008c000a0426",
+   "cipher": "0008db3269eeb42b3df966baebca1c6cedb4741f0977"
+  },
+  {
+   "t": 1795973882.316,
+   "kind": "tx",
+   "uuid": "0000ff02-0000-1000-8000-00805f9b34fb",
+   "data": "0008db3269eeb42b3df966baebca1c6cedb4741f0977"
+  },
+  {
+   "t": 1795973882.36,
+   "kind": "rx",
+   "data": "001941b9ec3f7d466fd8e7d14a0743a109e754358209c4ac1b072d4fce75931bd4a75dd0ba39"
+  },
+  {
+   "t": 1795973882.36,
+   "kind": "aes_decrypt",
+   "key": "3b31d0fa53f0014c5e83db949cbb2b505e196f8d9d0c89f8970abcd24c852141",
+   "iv": null,
+   "cipher": "001941b9ec3f7d466fd8e7d14a0743a109e754358209c4ac1b072d4fce75931bd4a75dd0ba39",
+   "plain": "0103140000000000000000000000000000000000000000a367"
+  },
+  {
+   "t": 1795973882.361,
+   "kind": "aes_encrypt",
+   "key": "3b31d0fa53f0014c5e83db949cbb2b505e196f8d9d0c89f8970abcd24c852141",
+   "iv": null,
+   "plain": "01030096000a25e1",
+   "cipher": "0008fb73eab7fb982e1a0ab7d6c1038d08e4ba886fc4"
+  },
+  {
+   "t": 1795973882.361,
+   "kind": "tx",
+   "uuid": "0000ff02-0000-1000-8000-00805f9b34fb",
+   "data": "0008fb73eab7fb982e1a0ab7d6c1038d08e4ba886fc4"
+  },
+  {
+   "t": 1795973882.419,
+   "kind": "rx",
+   "data": "0019409089933e3b1872ebb71f17fc0f42bbfe67a3b7bbaf8fe2096761348fe70c88733124de"
+  },
+  {
+   "t": 1795973882.419,
+   "kind": "aes_decrypt",
+   "key": "3b31d0fa53f0014c5e83db949cbb2b505e196f8d9d0c89f8970abcd24c852141",
+   "iv": null,
+   "cipher": "0019409089933e3b1872ebb71f17fc0f42bbfe67a3b7bbaf8fe2096761348fe70c88733124de",
+   "plain": "0103140000000000000000000300000000000000000000ac23"
+  },
+  {
+   "t": 1795973882.42,
+   "kind": "aes_encrypt",
+   "key": "3b31d0fa53f0014c5e83db949cbb2b505e196f8d9d0c89f8970abcd24c852141",
+   "iv": null,
+   "plain": "010300a0000ac5ef",
+   "cipher": "0008392dc385b1a135be56cb0ea4cdef1390868ebb17"
+  },
+  {
+   "t": 1795973882.42,
+   "kind": "tx",
+   "uuid": "0000ff02-0000-1000-8000-00805f9b34fb",
+   "data": "0008392dc385b1a135be56cb0ea4cdef1390868ebb17"
+  },
+  {
+   "t": 1795973882.48,
+   "kind": "rx",
+   "data": "00198705ec1441b6389374c2cb5167b49de58b4a9fd9ad2e0973a94e95dce68e26a5757980a9"
+  },
+  {
+   "t": 1795973882.48,
+   "kind": "aes_decrypt",
+   "key": "3b31d0fa53f0014c5e83db949cbb2b505e196f8d9d0c89f8970abcd24c852141",
+   "iv": null,
+   "cipher": "00198705ec1441b6389374c2cb5167b49de58b4a9fd9ad2e0973a94e95dce68e26a5757980a9",
+   "plain": "0103140000000100000000000000000000000000000000f2f7"
+  },
+  {
+   "t": 1795973882.48,
+   "kind": "aes_encrypt",
+   "key": "3b31d0fa53f0014c5e83db949cbb2b505e196f8d9d0c89f8970abcd24c852141",
+   "iv": null,
+   "plain": "010300aa000ae5ed",
+   "cipher": "0008f6af0c99157412279eb01b5b417a2faeaa04b8b0"
+  },
+  {
+   "t": 1795973882.481,
+   "kind": "tx",
+   "uuid": "0000ff02-0000-1000-8000-00805f9b34fb",
+   "data": "0008f6af0c99157412279eb01b5b417a2faeaa04b8b0"
+  },
+  {
+   "t": 1795973882.539,
+   "kind": "rx",
+   "data": "0005ec8f0ba1ca82bff4a2cd64cc7db5f686ffdc5f3e"
+  },
+  {
+   "t": 1795973882.539,
+   "kind": "aes_decrypt",
+   "key": "3b31d0fa53f0014c5e83db949cbb2b505e196f8d9d0c89f8970abcd24c852141",
+   "iv": null,
+   "cipher": "0005ec8f0ba1ca82bff4a2cd64cc7db5f686ffdc5f3e",
+   "plain": "018302c0f1"
+  },
+  {
+   "t": 1795973882.54,
+   "kind": "aes_encrypt",
+   "key": "3b31d0fa53f0014c5e83db949cbb2b505e196f8d9d0c89f8970abcd24c852141",
+   "iv": null,
+   "plain": "010300b4000a85eb",
+   "cipher": "0008c3d89d04076d9d7e26d359ef9c69d21abfd2b9b4"
+  },
+  {
+   "t": 1795973882.54,
+   "kind": "tx",
+   "uuid": "0000ff02-0000-1000-8000-00805f9b34fb",
+   "data": "0008c3d89d04076d9d7e26d359ef9c69d21abfd2b9b4"
+  },
+  {
+   "t": 1795973882.6,
+   "kind": "rx",
+   "data": "00053d27ea32287d05bf69784d6738f87e5e127d6692"
+  },
+  {
+   "t": 1795973882.601,
+   "kind": "aes_decrypt",
+   "key": "3b31d0fa53f0014c5e83db949cbb2b505e196f8d9d0c89f8970abcd24c852141",
+   "iv": null,
+   "cipher": "00053d27ea32287d05bf69784d6738f87e5e127d6692",
+   "plain": "018302c0f1"
+  },
+  {
+   "t": 1795973882.601,
+   "kind": "aes_encrypt",
+   "key": "3b31d0fa53f0014c5e83db949cbb2b505e196f8d9d0c89f8970abcd24c852141",
+   "iv": null,
+   "plain": "010300be000aa5e9",
+   "cipher": "0008343a1133aa25ef63c17cf90038632257548bae61"
+  },
+  {
+   "t": 1795973882.601,
+   "kind": "tx",
+   "uuid": "0000ff02-0000-1000-8000-00805f9b34fb",
+   "data": "0008343a1133aa25ef63c17cf90038632257548bae61"
+  },
+  {
+   "t": 1795973882.644,
+   "kind": "rx",
+   "data": "000553c7ada47915076cccb3b5cba7b635b0a0772c4b"
+  },
+  {
+   "t": 1795973882.644,
+   "kind": "aes_decrypt",
+   "key": "3b31d0fa53f0014c5e83db949cbb2b505e196f8d9d0c89f8970abcd24c852141",
+   "iv": null,
+   "cipher": "000553c7ada47915076cccb3b5cba7b635b0a0772c4b",
+   "plain": "018302c0f1"
+  },
+  {
+   "t": 1795973882.644,
+   "kind": "aes_encrypt",
+   "key": "3b31d0fa53f0014c5e83db949cbb2b505e196f8d9d0c89f8970abcd24c852141",
+   "iv": null,
+   "plain": "01030514000a8505",
+   "cipher": "000882232b087a7aaec0fae623a1a1c7f24c82587894"
+  },
+  {
+   "t": 1795973882.644,
+   "kind": "tx",
+   "uuid": "0000ff02-0000-1000-8000-00805f9b34fb",
+   "data": "000882232b087a7aaec0fae623a1a1c7f24c82587894"
+  },
+  {
+   "t": 1795973882.705,
+   "kind": "rx",
+   "data": "001988e4837f8293251e6d047bebe848a0795a16b0e508d40c649a8dfcc37098133f7eb042ee"
+  },
+  {
+   "t": 1795973882.705,
+   "kind": "aes_decrypt",
+   "key": "3b31d0fa53f0014c5e83db949cbb2b505e196f8d9d0c89f8970abcd24c852141",
+   "iv": null,
+   "cipher": "001988e4837f8293251e6d047bebe848a0795a16b0e508d40c649a8dfcc37098133f7eb042ee",
+   "plain": "0103140000000000000000000000000000000000000000a367"
+  },
+  {
+   "t": 1795973882.706,
+   "kind": "aes_encrypt",
+   "key": "3b31d0fa53f0014c5e83db949cbb2b505e196f8d9d0c89f8970abcd24c852141",
+   "iv": null,
+   "plain": "0103051e000aa507",
+   "cipher": "0008142c475b053e9173db86d636cb55f0237ca6b467"
+  },
+  {
+   "t": 1795973882.706,
+   "kind": "tx",
+   "uuid": "0000ff02-0000-1000-8000-00805f9b34fb",
+   "data": "0008142c475b053e9173db86d636cb55f0237ca6b467"
+  },
+  {
+   "t": 1795973882.749,
+   "kind": "rx",
+   "data": "0019f38e846f505c20b056dbf85935ece749deeb0c657f3c9aff1923ba87cf8cc7124e4ecccb"
+  },
+  {
+   "t": 1795973882.749,
+   "kind": "aes_decrypt",
+   "key": "3b31d0fa53f0014c5e83db949cbb2b505e196f8d9d0c89f8970abcd24c852141",
+   "iv": null,
+   "cipher": "0019f38e846f505c20b056dbf85935ece749deeb0c657f3c9aff1923ba87cf8cc7124e4ecccb",
+   "plain": "0103140000000000010000001100000000000000000000325b"
+  },
+  {
+   "t": 1795973882.75,
+   "kind": "aes_encrypt",
+   "key": "3b31d0fa53f0014c5e83db949cbb2b505e196f8d9d0c89f8970abcd24c852141",
+   "iv": null,
+   "plain": "01030528000a4509",
+   "cipher": "00080587ab395a6d62eaac91fd8511f12229d008e7e9"
+  },
+  {
+   "t": 1795973882.75,
+   "kind": "tx",
+   "uuid": "0000ff02-0000-1000-8000-00805f9b34fb",
+   "data": "00080587ab395a6d62eaac91fd8511f12229d008e7e9"
+  },
+  {
+   "t": 1795973882.794,
+   "kind": "rx",
+   "data": "0019a46f856c2068a7b56d31780a05e943e8b27f39611263e175db3c9b42d9be19b9e523e940"
+  },
+  {
+   "t": 1795973882.794,
+   "kind": "aes_decrypt",
+   "key": "3b31d0fa53f0014c5e83db949cbb2b505e196f8d9d0c89f8970abcd24c852141",
+   "iv": null,
+   "cipher": "0019a46f856c2068a7b56d31780a05e943e8b27f39611263e175db3c9b42d9be19b9e523e940",
+   "plain": "0103140000000000000000000000000000000000000000a367"
+  },
+  {
+   "t": 1795973882.794,
+   "kind": "aes_encrypt",
+   "key": "3b31d0fa53f0014c5e83db949cbb2b505e196f8d9d0c89f8970abcd24c852141",
+   "iv": null,
+   "plain": "01030532000a64ce",
+   "cipher": "0008739839c9dbeaa969920f5186e8edf102461b8d18"
+  },
+  {
+   "t": 1795973882.794,
+   "kind": "tx",
+   "uuid": "0000ff02-0000-1000-8000-00805f9b34fb",
+   "data": "0008739839c9dbeaa969920f5186e8edf102461b8d18"
+  },
+  {
+   "t": 1795973882.839,
+   "kind": "rx",
+   "data": "00190b2131ed5679951b95905b40843ec53890f99b508af4fbd01e28113eac3ad76d8ed53d19"
+  },
+  {
+   "t": 1795973882.839,
+   "kind": "aes_decrypt",
+   "key": "3b31d0fa53f0014c5e83db949cbb2b505e196f8d9d0c89f8970abcd24c852141",
+   "iv": null,
+   "cipher": "00190b2131ed5679951b95905b40843ec53890f99b508af4fbd01e28113eac3ad76d8ed53d19",
+   "plain": "0103140000000000000000000000000000000000000000a367"
+  },
+  {
+   "t": 1795973882.839,
+   "kind": "aes_encrypt",
+   "key": "3b31d0fa53f0014c5e83db949cbb2b505e196f8d9d0c89f8970abcd24c852141",
+   "iv": null,
+   "plain": "010307d0000ac540",
+   "cipher": "0008d33b6f9869d84581fda19b3d3cf844c4c81e99b3"
+  },
+  {
+   "t": 1795973882.839,
+   "kind": "tx",
+   "uuid": "0000ff02-0000-1000-8000-00805f9b34fb",
+   "data": "0008d33b6f9869d84581fda19b3d3cf844c4c81e99b3"
+  },
+  {
+   "t": 1795973882.9,
+   "kind": "rx",
+   "data": "0019ac9221dfa95482d0ee86b8ff656d4b50ea1ad87de12f529d84abdbd6a5c53b2dbd29b9cb"
+  },
+  {
+   "t": 1795973882.9,
+   "kind": "aes_decrypt",
+   "key": "3b31d0fa53f0014c5e83db949cbb2b505e196f8d9d0c89f8970abcd24c852141",
+   "iv": null,
+   "cipher": "0019ac9221dfa95482d0ee86b8ff656d4b50ea1ad87de12f529d84abdbd6a5c53b2dbd29b9cb",
+   "plain": "01031400001a0b1d121b01000000000000000000000000b184"
+  },
+  {
+   "t": 1795973882.9,
+   "kind": "aes_encrypt",
+   "key": "3b31d0fa53f0014c5e83db949cbb2b505e196f8d9d0c89f8970abcd24c852141",
+   "iv": null,
+   "plain": "010307da000ae542",
+   "cipher": "0008e1b6c42705c5b3a9f4f4393a6d7372bdcc797283"
+  },
+  {
+   "t": 1795973882.9,
+   "kind": "tx",
+   "uuid": "0000ff02-0000-1000-8000-00805f9b34fb",
+   "data": "0008e1b6c42705c5b3a9f4f4393a6d7372bdcc797283"
+  },
+  {
+   "t": 1795973882.959,
+   "kind": "rx",
+   "data": "00190e8f3617ee7d9d1b693fe555d04a29b36c7b291ffbb8a81c02764bb36aaedcf0f65271c3"
+  },
+  {
+   "t": 1795973882.959,
+   "kind": "aes_decrypt",
+   "key": "3b31d0fa53f0014c5e83db949cbb2b505e196f8d9d0c89f8970abcd24c852141",
+   "iv": null,
+   "cipher": "00190e8f3617ee7d9d1b693fe555d04a29b36c7b291ffbb8a81c02764bb36aaedcf0f65271c3",
+   "plain": "010314000000010001000000000001000500000001000abaa0"
+  },
+  {
+   "t": 1795973882.959,
+   "kind": "aes_encrypt",
+   "key": "3b31d0fa53f0014c5e83db949cbb2b505e196f8d9d0c89f8970abcd24c852141",
+   "iv": null,
+   "plain": "010307e4000a848e",
+   "cipher": "0008e702b8dd4306cc48f130a9f405eb83f19151cd34"
+  },
+  {
+   "t": 1795973882.959,
+   "kind": "tx",
+   "uuid": "0000ff02-0000-1000-8000-00805f9b34fb",
+   "data": "0008e702b8dd4306cc48f130a9f405eb83f19151cd34"
+  },
+  {
+   "t": 1795973883.019,
+   "kind": "rx",
+   "data": "00194db7ea521b0c24038683fef2070d23004dfbc7ab0c093268ef9a2915872e0e1e811e9c0f"
+  },
+  {
+   "t": 1795973883.019,
+   "kind": "aes_decrypt",
+   "key": "3b31d0fa53f0014c5e83db949cbb2b505e196f8d9d0c89f8970abcd24c852141",
+   "iv": null,
+   "cipher": "00194db7ea521b0c24038683fef2070d23004dfbc7ab0c093268ef9a2915872e0e1e811e9c0f",
+   "plain": "0103140000000100000000000000000000000000000000f2f7"
+  },
+  {
+   "t": 1795973883.019,
+   "kind": "aes_encrypt",
+   "key": "3b31d0fa53f0014c5e83db949cbb2b505e196f8d9d0c89f8970abcd24c852141",
+   "iv": null,
+   "plain": "010307ee000aa48c",
+   "cipher": "0008c6bfadd91210d0d2ffbcdc38b6f7736cafa64293"
+  },
+  {
+   "t": 1795973883.019,
+   "kind": "tx",
+   "uuid": "0000ff02-0000-1000-8000-00805f9b34fb",
+   "data": "0008c6bfadd91210d0d2ffbcdc38b6f7736cafa64293"
+  },
+  {
+   "t": 1795973883.08,
+   "kind": "rx",
+   "data": "00192c99c79ea4621af54cd8cff5c34dadb02963ac569f0e1a7505e8560d90712d6f73aabf3b"
+  },
+  {
+   "t": 1795973883.08,
+   "kind": "aes_decrypt",
+   "key": "3b31d0fa53f0014c5e83db949cbb2b505e196f8d9d0c89f8970abcd24c852141",
+   "iv": null,
+   "cipher": "00192c99c79ea4621af54cd8cff5c34dadb02963ac569f0e1a7505e8560d90712d6f73aabf3b",
+   "plain": "0103140000000000000000000000000000000000000000a367"
+  }
+ ]
+}

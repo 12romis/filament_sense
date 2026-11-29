@@ -31,13 +31,15 @@ ESP32-C6 пристрій на **ESP-IDF v6.1 без Arduino**. Зважує к�
 main/                         composition root: створює сервіси, запускає таски
 components/
   domain/                     ЧИСТИЙ C++17 без IDF, host-тести: ваговий фільтр, облік котушки,
-                              алерти, план нагріву, витрата за друк, монітор принтера,
+                              алерти, план нагріву, витрата за друк, монітор принтера, живлення (BLUETTI),
                               останні файли, тексти Telegram, модель конфігу і ключі
   protocol/                   кодеки BLE v2 (STATE 44 Б, фреймування EVT, JSON-escape), без IDF
   bambu_codec/                Bambu MQTT JSON ↔ domain (cJSON), без IDF
   config_json/                get_config / set_config (cJSON), без IDF
   drivers/                    hx711, bme280, buttons, status_led (логіка кнопок/LED/компенсації — чиста)
   history_ring/               кільцевий журнал історії на flash (через інтерфейс FlashIO), без IDF
+  bluetti/                    протокол зарядної станції BLUETTI (Modbus, AC50P, шифрована сесія), без IDF API;
+                              крипто через PSA (mbedTLS 4 в IDF / TF-PSA-Crypto на хості)
   platform/                   config_store (NVS + міграція з Arduino), wifi_manager, time_service,
                               history_log (адаптер розділу history)
   services/                   sensor_service, app_core, notifier, bambu_client, ble_gateway, dev_console
