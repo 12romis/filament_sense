@@ -141,10 +141,12 @@ TEST(SpoolLedger, FirstWeightAfterRebootIsAccepted) {
   SpoolLedger l;
   ActiveSpool s{info(9, 1000.0F), 1243.0F, 1795000000};
   l.activate(s, std::nullopt);
+  EXPECT_FALSE(l.weightKnown());  // history must not record the start value
   // 450 g used before the reboot: a big drop without printing, but not a swap.
   EXPECT_EQ(l.onStableWeight(793.0F, false), LedgerEvent::kNone);
   EXPECT_EQ(l.state(), SpoolState::kActive);
   EXPECT_FLOAT_EQ(*l.remainingGrams(), 550.0F);
+  EXPECT_TRUE(l.weightKnown());
   // From now on jumps are checked again.
   EXPECT_EQ(l.onStableWeight(1243.0F, false), LedgerEvent::kSuspectNew);
 }

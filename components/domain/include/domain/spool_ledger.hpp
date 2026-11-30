@@ -72,6 +72,8 @@ class SpoolLedger {
   SpoolState state() const { return state_; }
   bool hasSpool() const { return state_ != SpoolState::kNone; }
   const ActiveSpool& spool() const { return spool_; }  // meaningful only when hasSpool()
+  // False after a reboot until the first stable reading: remainingGrams() is still the start value.
+  bool weightKnown() const { return hasSpool() && !awaiting_first_weight_; }
   float lastPresentGross() const { return last_present_gross_g_; }
 
   std::optional<float> consumedGrams() const;

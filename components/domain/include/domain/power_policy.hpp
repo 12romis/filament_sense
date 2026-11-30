@@ -66,10 +66,13 @@ class PowerPolicy {
   uint32_t lastReadingMs() const { return last_reading_ms_; }
   const PowerReading& last() const { return last_; }
   bool onBattery() const { return outage_; }
-  // Minutes left at the smoothed load; 0 when nothing is drawn or no data.
+  // Minutes left at the smoothed load; when the station reports (almost) no load, from how
+  // fast the charge falls. 0 = unknown.
   uint32_t runtimeMinutes() const;
 
  private:
+  void trackDrain(const PowerReading& r, uint32_t now_ms);
+
   PowerPolicyConfig config_;
   PowerReading last_{};
   bool has_reading_ = false;
@@ -86,6 +89,14 @@ class PowerPolicy {
   bool warn_sent_ = false;
   bool crit_sent_ = false;
   bool full_sent_ = false;
+
+  // Idle discharge, measured between the moments the whole-percent SOC steps down.
+  bool drain_tracking_ = false;
+  bool drain_anchored_ = false;
+  uint8_t drain_soc_ = 0;         // last SOC seen while tracking
+  uint8_t drain_anchor_soc_ = 0;
+  uint32_t drain_anchor_ms_ = 0;
+  uint32_t drain_step_ms_ = 0;    // latest step
 };
 
 }  // namespace fsense::domain

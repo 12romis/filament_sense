@@ -5,18 +5,47 @@ namespace {
 constexpr float kEmaAlpha = 0.3F;   // ~3 readings to follow a step in load
 constexpr uint8_t kLevelHysteresis = 5;
 constexpr uint8_t kFullRearmSoc = 95;
+constexpr float kMinLoadW = 5.0F;   // below this the inverter's own draw dominates
+constexpr uint8_t kMinDrainSteps = 2;
 }  // namespace
 
 uint32_t PowerPolicy::runtimeMinutes() const {
-  if (!has_reading_ || out_w_avg_ < 1.0F) return 0;
+  if (!has_reading_) return 0;
+  if (out_w_avg_ < kMinLoadW) {
+    if (!drain_anchored_) return 0;
+    const uint32_t steps = drain_anchor_soc_ - drain_soc_;
+    if (steps < kMinDrainSteps) return 0;
+    const uint64_t span_ms = drain_step_ms_ - drain_anchor_ms_;
+    return static_cast<uint32_t>(span_ms * drain_soc_ / steps / 60000U);
+  }
   const float wh = static_cast<float>(config_.capacity_wh) * static_cast<float>(last_.soc) / 100.0F;
   return static_cast<uint32_t>(wh / out_w_avg_ * 60.0F);
+}
+
+// The AC50P reports 0 W for small loads although it keeps discharging (-28 % in 6 h seen).
+void PowerPolicy::trackDrain(const PowerReading& r, uint32_t now_ms) {
+  const bool idle = !r.gridPresent() && r.dc_in_w == 0 && static_cast<float>(r.outW()) < kMinLoadW;
+  if (!idle || !drain_tracking_ || r.soc > drain_soc_) {
+    drain_tracking_ = idle;
+    drain_anchored_ = false;
+    drain_soc_ = r.soc;
+    return;
+  }
+  if (r.soc == drain_soc_) return;
+  drain_soc_ = r.soc;
+  drain_step_ms_ = now_ms;
+  if (!drain_anchored_) {
+    drain_anchored_ = true;
+    drain_anchor_soc_ = r.soc;
+    drain_anchor_ms_ = now_ms;
+  }
 }
 
 std::optional<PowerEvent> PowerPolicy::onReading(const PowerReading& r, uint32_t now_ms) {
   const bool first = !has_reading_;
   out_w_avg_ = first ? static_cast<float>(r.outW())
                      : out_w_avg_ + kEmaAlpha * (static_cast<float>(r.outW()) - out_w_avg_);
+  trackDrain(r, now_ms);
   last_ = r;
   has_reading_ = true;
   last_reading_ms_ = now_ms;

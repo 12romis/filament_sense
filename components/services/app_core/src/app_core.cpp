@@ -1078,7 +1078,7 @@ void AppCore::recordHistory(uint32_t now_ms) {
   r.ts = ts;
   r.spool_id = ledger_.hasSpool() ? ledger_.spool().info.id : 0;
   r.gross_g = !s.weight_valid ? NAN : s.stable ? s.stable_g : s.filtered_g;
-  if (const auto rem = ledger_.remainingGrams(); rem.has_value() && std::isfinite(*rem)) {
+  if (const auto rem = ledger_.remainingGrams(); ledger_.weightKnown() && rem.has_value() && std::isfinite(*rem)) {
     r.remaining_g = static_cast<int16_t>(std::lround(std::fmax(-32767.0F, std::fmin(32767.0F, *rem))));
   }
   if (s.env_ok) {

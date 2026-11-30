@@ -143,3 +143,31 @@ TEST(PowerPolicy, AlreadyFullAtStartIsNotAnnounced) {
   EXPECT_FALSE(p.onReading(grid(100), 0).has_value());
   EXPECT_FALSE(p.onReading(grid(100), 60000).has_value());
 }
+
+TEST(PowerPolicy, RuntimeFromChargeDropWhenNoLoadIsReported) {
+  PowerPolicy p;
+  uint32_t t = 0;
+  p.onReading(grid(100, 0), t);
+  p.onReading(battery(100, 0), t += 60000);
+  p.onReading(battery(99, 0), t += 300000);  // first step only anchors: it began mid-percent
+  EXPECT_EQ(p.runtimeMinutes(), 0U);
+  p.onReading(battery(98, 0), t += 780000);
+  EXPECT_EQ(p.runtimeMinutes(), 0U);
+  p.onReading(battery(97, 0), t += 780000);
+  EXPECT_EQ(p.runtimeMinutes(), 97U * 13U);  // 13 min per percent
+  p.onReading(battery(97, 0), t += 60000);
+  EXPECT_EQ(p.runtimeMinutes(), 97U * 13U);
+}
+
+TEST(PowerPolicy, DrainEstimateResetsOnGridChargeOrLoad) {
+  const PowerReading breaks[] = {grid(98, 0), battery(99, 0), battery(98, 50)};
+  for (const PowerReading& b : breaks) {
+    PowerPolicy p;
+    uint32_t t = 0;
+    for (int soc = 100; soc >= 97; --soc) p.onReading(battery(static_cast<uint8_t>(soc), 0), t += 600000);
+    ASSERT_GT(p.runtimeMinutes(), 0U);
+    p.onReading(b, t += 60000);
+    for (int i = 0; i < 12; ++i) p.onReading(battery(b.soc, 0), t += 60000);  // load average decays
+    EXPECT_EQ(p.runtimeMinutes(), 0U);
+  }
+}
